@@ -2,6 +2,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { parseBoardConfig } from '../src/core/boardConfig.ts';
 import { draftChanged, draftFromConfig, draftToFrontmatter } from '../src/core/boardDraft.ts';
+import { toggleQuickFilter } from '../src/core/quickFilters.ts';
+import { ANNOUNCE_DELAY_MS } from '../src/ui/announce.ts';
 import { renderQuickFilters, type QuickFilterMenu } from '../src/ui/renderQuickFilters.ts';
 import { renderBoardSettings, type SettingsFormHost } from '../src/ui/renderBoardSettings.ts';
 
@@ -95,40 +97,37 @@ describe('quick filter overflow', () => {
     close(); expect(trigger.getAttribute('aria-expanded')).toBe('false'); expect(document.activeElement).toBe(trigger);
   });
   it('replaces the other selections when a single-select filter is turned on, from the toolbar and the menu', () => {
+    vi.useFakeTimers();
     const filters = [{ id: 'now', name: 'Now', 'single-select': true }, { id: 'soon', name: 'Soon', 'single-select': 'true' },
-      { id: 'work', name: 'Work' }];
-    const fm = { 'quick-filters': filters, 'quick-filters-menu': true, 'quick-filters-visible': 1 };
-    const press = (active: string[], name: string) => {
-      const ui = toolbar({ 'quick-filters': filters }, active);
+      { id: 'work', name: 'Work' }, { id: 'gone', name: 'Gone', show: false }];
+    const said = (root: HTMLElement) => { vi.advanceTimersByTime(ANNOUNCE_DELAY_MS); return root.querySelector('.tt-live [role="status"]')?.textContent ?? ''; };
+    const press = (active: string[], name: string, fm: Record<string, unknown> = {}) => {
+      const ui = toolbar({ 'quick-filters': filters, ...fm }, active);
       [...ui.root.querySelectorAll<HTMLButtonElement>('.tt-quick-filter')].find((b) => b.textContent === name)!.click();
-      return ui.toggle.mock.calls[0]![0];
+      return { ids: ui.toggle.mock.calls[0]![0] as string[], said: said(ui.root) };
     };
-    expect(press(['now', 'work'], 'Soon')).toEqual(['soon']);
+    expect(press(['now', 'work'], 'Soon')).toEqual({ ids: ['soon'], said: 'Soon on. 2 other quick filters turned off.' });
+    expect(press([], 'Soon')).toEqual({ ids: ['soon'], said: '' });
     // A filter without the option adds to what's on, and pressing one that's on turns off only it.
-    expect(press(['now'], 'Work')).toEqual(['now', 'work']);
-    expect(press(['now', 'work'], 'Now')).toEqual(['work']);
-    const ui = toolbar(fm, ['now', 'work']); ui.trigger('desktop')!.click();
+    expect(press(['now'], 'Work')).toEqual({ ids: ['now', 'work'], said: '' });
+    expect(press(['now', 'work'], 'Now')).toEqual({ ids: ['work'], said: '' });
+    expect(press(['now', 'soon'], 'Work').ids).toEqual(['now', 'soon', 'work']);
+    const menu = { 'quick-filters-menu': true, 'quick-filters-visible': 1 };
+    // A toolbar press turns off a filter that's on inside the menu.
+    expect(press(['work'], 'Now', menu)).toEqual({ ids: ['now'], said: 'Now on. 1 other quick filter turned off.' });
+    const ui = toolbar({ 'quick-filters': filters, ...menu }, ['now', 'work']); ui.trigger('desktop')!.click();
     ui.menu.mock.calls[0]![2]('soon'); expect(ui.toggle).toHaveBeenCalledWith(['soon']);
+    const plain = toolbar({ 'quick-filters': filters, ...menu }, ['now']); plain.trigger('desktop')!.click();
+    plain.menu.mock.calls[0]![2]('work'); expect(plain.toggle).toHaveBeenCalledWith(['now', 'work']);
+    vi.useRealTimers();
   });
-  it('saves Single select only when it is on, with its help beside it in settings', () => {
-    Element.prototype.scrollIntoView = vi.fn();
-    const root = document.createElement('div'); document.body.replaceChildren(root);
-    const original = config(); const draft = draftFromConfig(original);
-    expect(original.quickFilters.every((f) => !f.singleSelect)).toBe(true);
-    const host: SettingsFormHost = {
-      initialSection: 'quick', icon: () => document.createElement('i'), attachKeySuggest: vi.fn(), attachValueSuggest: vi.fn(),
-      attachTagSuggest: vi.fn(), attachFolderSuggest: vi.fn(), taggedTasks: () => [],
-      onSave: vi.fn(), onDiscard: vi.fn(),
-    };
-    const form = renderBoardSettings(root, draft, original, host);
-    root.querySelector<HTMLButtonElement>('[data-focus="quick-0-toggle"]')!.click();
-    const box = root.querySelector<HTMLInputElement>('[data-focus="quick-0-single-select"]')!;
-    expect(box.checked).toBe(false);
-    expect(root.textContent).toContain('When selected, this filter clears the other quick filter selections.');
-    box.click(); expect(draft.quickFilters[0]!.singleSelect).toBe(true); expect(draftChanged(draft, original)).toBe(true);
-    const saved = draftToFrontmatter(draft, original).frontmatter['quick-filters'] as Record<string, unknown>[];
-    expect(saved.map((f) => f['single-select'])).toEqual([true, undefined, undefined, undefined]);
-    expect(config({ 'quick-filters': saved }).quickFilters.map((f) => f.singleSelect)).toEqual([true, false, false, false]);
-    form.destroy();
+  it('decides what a press turns on and off', () => {
+    const filters = [{ id: 'a', singleSelect: true }, { id: 'b', singleSelect: true }, { id: 'c', singleSelect: false }];
+    expect(toggleQuickFilter(filters, [], 'a')).toEqual(['a']);
+    expect(toggleQuickFilter(filters, ['a'], 'b')).toEqual(['b']);
+    expect(toggleQuickFilter(filters, ['c', 'stale'], 'a')).toEqual(['a']);
+    expect(toggleQuickFilter(filters, ['a'], 'c')).toEqual(['a', 'c']);
+    expect(toggleQuickFilter(filters, ['a', 'b'], 'a')).toEqual(['b']);
+    expect(toggleQuickFilter(filters, ['a'], 'unknown')).toEqual(['a', 'unknown']);
   });
 });

@@ -33,7 +33,7 @@ What to check for each kind of UI change. The rules being checked are in the [UX
 - Toolbar wrapping and menu placement in narrow panes. Settings stays last in visual and keyboard order, with the column selector shown or hidden and selection mode on or off.
 - Every checkbox for Appearance's own settings checks to hide and unchecks to show. Existing saved preferences open unchanged; Save and Cancel preserve their meanings.
 - Open and dismiss each menu with the pointer and with the keyboard. Check focus and checkmarks after a redraw.
-- Tests: [quickFilterMenu](../../tests/quickFilterMenu.test.ts) (overflow, checked state, active count and focus on dismissal; its toggle doesn't redraw), [subtaskVisibility](../../tests/subtaskVisibility.test.ts) (the Subtasks menu and focus after a redraw), [narrowBoard](../../tests/narrowBoard.test.ts) (Move to…), [quickFilters](../../tests/quickFilters.test.ts) (copy, remove and reorder) and [editorHeader](../../tests/editorHeader.test.ts) (header order).
+- Tests: [quickFilterMenu](../../tests/quickFilterMenu.test.ts) (overflow, checked state, active count and focus on dismissal; its toggle doesn't redraw; Single select from the toolbar and the menu), [subtaskVisibility](../../tests/subtaskVisibility.test.ts) (the Subtasks menu and focus after a redraw), [narrowBoard](../../tests/narrowBoard.test.ts) (Move to…), [quickFilters](../../tests/quickFilters.test.ts) (copy, remove and reorder) and [editorHeader](../../tests/editorHeader.test.ts) (header order).
 
 ## Editing and saving
 
@@ -90,6 +90,7 @@ What to check for each kind of UI change. The rules being checked are in the [UX
 - A rule that can't be read, such as a mapping under `include-tags`, on the board, a quick filter and a color rule: no tasks and a warning. Save something else and it stays; choose new rules and it goes.
 - A board and a column called Constructor and `__proto__`: cards stay in their columns, moves stick, widths and collapsed rows are kept.
 - Tasks without labels, renamed labels, hidden filters, the overflow menu and one chosen column.
+- Single select: with two filters set to it and one without, press them in each order from the toolbar and from the menu. A single-select filter turns the others off, including ones inside the menu, whose count updates, and announces how many; the filter without it adds to what's on.
 - Completed cards stay struck through and overdue cards keep their red bar while selecting, and a click in the bulk bar that misses its buttons keeps the selection.
 - Modifier-click, ranges within a column, Select all with collapsed rows, clicking away to stop selecting, and selection kept while the bulk editor is open. Closing the bulk editor, saved or cancelled, returns focus to its button, and Undo while selecting keeps focus on the board, so Escape still ends selecting.
 - Partial writes, edits made after selecting, selection kept after an edit, and Undo.
