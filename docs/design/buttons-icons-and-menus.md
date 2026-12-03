@@ -30,7 +30,7 @@ Show a toggle's state with `aria-pressed` or a checkbox, not only a color. A men
 
 Every checkbox for Appearance's own settings means **hide when checked, show when unchecked**, and its label begins with Hide. Card color rules' checkboxes choose what a rule matches instead; see the [look and feel](look-and-feel.md) Exceptions. Keep stored preferences compatible when inverting a control’s wording. Non-visibility settings, such as card spacing, subtask ordering and how a No due date column scrolls, use dropdowns instead of checkboxes.
 
-A quick-filter button shows the filter icon, then the color squares of its labels, then its name. The toolbar, the menu and the settings preview draw those squares the same way. In the menu, a checkmark means the filter is on; being in the menu doesn't turn a filter off. The menu's trigger counts the active filters inside it.
+A quick-filter button shows the filter icon, then the color squares of its labels, then its name. The toolbar, the menu and the settings preview draw those squares the same way. In the menu, a checkmark means the filter is on; being in the menu doesn't turn a filter off. A Single select filter looks like any other, on the toolbar and in the menu, and the menu keeps checkmarks, because filters without the option still combine with it. The menu's trigger counts the active filters inside it.
 
 Menus use Obsidian's public `Menu` API.
 

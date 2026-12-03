@@ -1,4 +1,6 @@
 import type { BoardConfig } from '../core/boardConfig.ts';
+import { toggleQuickFilter } from '../core/quickFilters.ts';
+import { announce } from './announce.ts';
 import { uiElement } from './dom.ts';
 import { quickFilterColors } from './quickFilterColors.ts';
 
@@ -11,7 +13,13 @@ export function renderQuickFilters(root: HTMLElement, config: BoardConfig, activ
   const doc = root.ownerDocument;
   const wrap = uiElement(doc, 'div'); wrap.className = 'tt-quick-filter-tools';
   const filters = config.quickFilters.filter((filter) => filter.show);
-  const select = (id: string) => toggle(active.includes(id) ? active.filter((v) => v !== id) : [...active, id]);
+  const select = (id: string) => {
+    const next = toggleQuickFilter(filters, active, id);
+    // The pressed button says its own state; the filters a single-select one turned off aren't said anywhere else.
+    const cleared = filters.filter((f) => f.id !== id && active.includes(f.id) && !next.includes(f.id)).length;
+    if (cleared) announce(root, `${filters.find((f) => f.id === id)!.name} on. ${cleared === 1 ? '1 other quick filter' : `${cleared} other quick filters`} turned off.`);
+    toggle(next);
+  };
   const group = (mode: string, limit: number) => {
     const node = uiElement(doc, 'div'); node.className = `tt-quick-filter-group tt-quick-filter-group--${mode}`;
     const title = (filter: typeof filters[number]) => {

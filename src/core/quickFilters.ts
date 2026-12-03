@@ -40,6 +40,8 @@ export type QuickFilter = TaskCriteria & {
   show: boolean;
   /** Allow a subtask to satisfy this filter while keeping its parent as context. */
   matchSubtasks: boolean;
+  /** Turning it on turns the board's other quick filters off. */
+  singleSelect: boolean;
 };
 
 export const QUICK_FM = {
@@ -50,13 +52,14 @@ export const QUICK_FM = {
   labels: 'labels',
   noLabels: 'no-labels',
   matchSubtasks: 'match-subtasks',
+  singleSelect: 'single-select',
   due: 'due',
   ...FILTER_FM,
 } as const;
 
 export function emptyQuickFilter(id: string, name: string): QuickFilter {
   return {
-    id, name, show: true, priorities: [], labels: [], noLabels: false, matchSubtasks: false, due: [], filter: noFilter(),
+    id, name, show: true, priorities: [], labels: [], noLabels: false, matchSubtasks: false, singleSelect: false, due: [], filter: noFilter(),
   };
 }
 
@@ -99,6 +102,7 @@ export function parseQuickFilters(raw: unknown, labels: BoardLabel[], warnings: 
       name,
       show: show === false || (typeof show === 'string' && show.trim().toLowerCase() === 'false') ? false : true,
       matchSubtasks: isTrue(f[QUICK_FM.matchSubtasks]),
+      singleSelect: isTrue(f[QUICK_FM.singleSelect]),
       ...parseCriteria(f, warnings, `The ${name} quick filter’s rules`),
     });
   }
@@ -137,6 +141,7 @@ export function quickFilterFrontmatter(filter: Omit<QuickFilter, 'filter'>, rule
   const fm: Record<string, unknown> = { [QUICK_FM.id]: filter.id, [QUICK_FM.name]: filter.name, [QUICK_FM.show]: filter.show };
   if (filter.noLabels) fm[QUICK_FM.noLabels] = true;
   if (filter.matchSubtasks) fm[QUICK_FM.matchSubtasks] = true;
+  if (filter.singleSelect) fm[QUICK_FM.singleSelect] = true;
   return criteriaFrontmatter(filter, rules, fm);
 }
 
@@ -156,6 +161,15 @@ export function hasCriteria(filter: TaskCriteria): boolean {
 /** The board's quick filters that are shown and switched on. */
 export function activeQuickFilters(config: BoardConfig, activeIds: string[]): QuickFilter[] {
   return config.quickFilters.filter((f) => f.show && activeIds.includes(f.id));
+}
+
+/**
+ * The ids that are on once `id` is pressed: off if it was on. Turning on a single-select filter
+ * turns every other one off; any other filter is added to those already on.
+ */
+export function toggleQuickFilter(filters: Pick<QuickFilter, 'id' | 'singleSelect'>[], activeIds: string[], id: string): string[] {
+  if (activeIds.includes(id)) return activeIds.filter((v) => v !== id);
+  return filters.find((f) => f.id === id)?.singleSelect ? [id] : [...activeIds, id];
 }
 
 export function taskMatchesCriteria(

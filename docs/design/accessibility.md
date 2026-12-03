@@ -20,6 +20,7 @@
 - **Cards and subtasks:** Tab to a card or subtask. Enter edits it, or opens its source line when the Tasks plugin isn't installed. Alt+Up/Down moves an open card within its cell, and ⋯ Move to… moves a card or subtask to another column or date row.
 - **One-column boards:** the Previous column and Next column buttons beside the page dots.
 - **Desktop subtasks:** Alt+Up/Down on an open subtask's row moves it past its visible neighbor, including in narrow desktop panes. Saving keeps focus on the moved row, and the Undo status says Subtask reordered.
+- **Quick filters:** each button says whether it's on. A Single select filter that turns others off announces how many, such as “Soon on. 2 other quick filters turned off.”
 - **Settings lists:** column and quick-filter grips move with Arrow Up/Down and Home/End, with the new position announced.
 - **Column separators:** Arrow Left/Right resize, with Shift for bigger steps, and Home resets all widths. VoiceOver reads a separator's value but not its name, so the value names the column: Backlog column, 240 pixels.
 - **Settings and editors:** the settings tabs work with the keyboard, and editor headers have named save and close buttons.

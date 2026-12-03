@@ -115,6 +115,8 @@ Within Priority, Labels or Due, any checked choice can match. Every part you fil
 
 **Match subtasks** is off by default for each quick filter. With it off, only main tasks can bring a card into the filtered view; their existing subtasks remain available through the normal expand control. Turn it on to let a matching subtask bring its parent into view. When combining filters, filters without this option must match the main task. Enabled filters can match that task or the same subtask—separate siblings cannot satisfy different filters.
 
+**Single select** is off by default for each quick filter. Turn it on for filters that can't usefully combine, such as one for each value of a note property: when you select the filter, it clears the other quick filter selections, so the board switches to it instead of showing nothing. It clears every other quick filter that is on, not only single-select ones. A filter without the option still adds to whatever is on, including a single-select filter, and pressing a filter that is on only turns that one off. So turn it on for every filter of the set: one left without it would combine with the others and can still empty the board. Turning the option on in settings doesn't change which filters are already on.
+
 A parent brought in only for context is marked **Matching subtask** and stays in its usual column and date row. Matching branches are expanded temporarily, including intervening parents, and the matching subtasks retain their own dates. Other siblings are behind **Show other subtasks**. These disclosures do not overwrite your saved collapse settings; turning the filters off restores the normal view. Matching branches are also revealed inside collapsed rows and past card limits. The usual completed-task visibility rules still apply when deciding whether a subtask can match.
 
 Quick filters do not widen the underlying board's task membership. If an eligible subtask has ancestors outside the board, those ancestors appear as compact context headings that open the source note, not as editable board cards. Parents shown only for context are excluded from bulk selection; bulk editing applies to the cards that match directly, including a subtask shown as a card of its own.
@@ -141,6 +143,11 @@ quick-filters:
     show: true
     due: [overdue]
     match-subtasks: true
+  - id: urgent
+    name: Urgent
+    show: true
+    single-select: true
+    filter-properties: ["urgency: now"]
 ```
 
 `id` keeps a filter's on/off state when it's renamed. Set `quick-filters: []` for a board with none.
