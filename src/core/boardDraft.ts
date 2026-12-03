@@ -34,6 +34,7 @@ export type DraftQuickFilter = DraftCriteria & {
   name: string;
   show: boolean;
   matchSubtasks: boolean;
+  singleSelect: boolean;
 };
 
 /** `color` is as typed, checked when saved. */
@@ -111,7 +112,7 @@ export function draftFromConfig(config: BoardConfig): BoardDraft {
     quickFiltersVisible: config.quickFiltersVisible?.toString() ?? "",
     quickFiltersVisibleMobile: config.quickFiltersVisibleMobile?.toString() ?? "",
     quickFilters: config.quickFilters.map((f) => ({
-      id: f.id, name: f.name, show: f.show, priorities: [...f.priorities], labels: [...f.labels], noLabels: f.noLabels, matchSubtasks: f.matchSubtasks, due: [...f.due], filter: filterDraft(f.filter),
+      id: f.id, name: f.name, show: f.show, priorities: [...f.priorities], labels: [...f.labels], noLabels: f.noLabels, matchSubtasks: f.matchSubtasks, singleSelect: f.singleSelect, due: [...f.due], filter: filterDraft(f.filter),
     })),
     colorRules: config.colorRules.map((r) => ({
       name: r.name, color: r.color, opacity: r.opacity, pattern: r.pattern, priorities: [...r.priorities], labels: [...r.labels], noLabels: r.noLabels, due: [...r.due], filter: filterDraft(r.filter),
@@ -146,7 +147,7 @@ export function draftToFrontmatter(draft: BoardDraft, original: BoardConfig): Dr
     const name = q.name.trim();
     if (!name) errors.push(`Quick filter ${i + 1} needs a name.`);
     return quickFilterFrontmatter(
-      { id: q.id, name, show: q.show, priorities: q.priorities, labels: q.labels, noLabels: q.noLabels, matchSubtasks: q.matchSubtasks, due: q.due },
+      { id: q.id, name, show: q.show, priorities: q.priorities, labels: q.labels, noLabels: q.noLabels, matchSubtasks: q.matchSubtasks, singleSelect: q.singleSelect, due: q.due },
       filterFrontmatter(filterFromDraft(q.filter, `Quick filter ${i + 1}`, errors)));
   });
   const colorRules = draft.colorRules.map((r, i) => {

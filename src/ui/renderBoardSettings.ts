@@ -430,8 +430,10 @@ export function renderBoardSettings(root: HTMLElement, draft: BoardDraft, origin
       fields: (item, quick, key) => {
         item.append(ruleCheck('Match subtasks', `${key}-match-subtasks`, quick.matchSubtasks, (on) => { quick.matchSubtasks = on; }));
         item.append(el('p', 'tt-help', 'Allow a matching subtask to show its parent for context. Otherwise, only main tasks can match this filter.'));
+        item.append(ruleCheck('Single select', `${key}-single-select`, quick.singleSelect, (on) => { quick.singleSelect = on; }));
+        item.append(el('p', 'tt-help', 'When selected, this filter clears the other quick filter selections.'));
       },
-      blank: () => ({ id: newQuickFilterId(draft.quickFilters), name: '', show: true, priorities: [], labels: [], noLabels: false, matchSubtasks: false, due: [], filter: { kind: 'group', match: 'all', items: [] } }),
+      blank: () => ({ id: newQuickFilterId(draft.quickFilters), name: '', show: true, priorities: [], labels: [], noLabels: false, matchSubtasks: false, singleSelect: false, due: [], filter: { kind: 'group', match: 'all', items: [] } }),
       cloned: (copy) => { copy.id = newQuickFilterId(draft.quickFilters); },
     });
   }

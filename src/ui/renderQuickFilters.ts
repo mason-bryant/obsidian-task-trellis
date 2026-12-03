@@ -1,4 +1,5 @@
 import type { BoardConfig } from '../core/boardConfig.ts';
+import { toggleQuickFilter } from '../core/quickFilters.ts';
 import { uiElement } from './dom.ts';
 import { quickFilterColors } from './quickFilterColors.ts';
 
@@ -11,7 +12,7 @@ export function renderQuickFilters(root: HTMLElement, config: BoardConfig, activ
   const doc = root.ownerDocument;
   const wrap = uiElement(doc, 'div'); wrap.className = 'tt-quick-filter-tools';
   const filters = config.quickFilters.filter((filter) => filter.show);
-  const select = (id: string) => toggle(active.includes(id) ? active.filter((v) => v !== id) : [...active, id]);
+  const select = (id: string) => toggle(toggleQuickFilter(filters, active, id));
   const group = (mode: string, limit: number) => {
     const node = uiElement(doc, 'div'); node.className = `tt-quick-filter-group tt-quick-filter-group--${mode}`;
     const title = (filter: typeof filters[number]) => {
