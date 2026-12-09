@@ -550,6 +550,8 @@ export function renderBoardSettings(root: HTMLElement, draft: BoardDraft, origin
       body.append(field('Window unit', select('Window unit', [['days', 'Days'], ['weeks', 'Weeks']], draft.dueNowUnit, (v) => { draft.dueNowUnit = v as 'days' | 'weeks'; draft.dueNow = convertDueNow(draft.dueNow, draft.dueNowUnit); redraw(); }), draft.dueNowUnit === 'weeks' ? 'This week counts as week 1.' : 'Includes today through this many days ahead.'));
       body.append(field('Future week rows', input(draft.weekHorizon, 'Future week rows', (v) => draft.weekHorizon = v, 'number')));
       body.append(field('Weeks start on', select('Weeks start on', WEEKDAY_NAMES.map((name, i) => [String(i), name]), String(draft.weekStart), (v) => draft.weekStart = Number(v))));
+      body.append(field('Date rows start', input(draft.dateStart, 'Date rows start', (v) => draft.dateStart = v, 'date'),
+        'Week rows start with the week of this date. Tasks due earlier stay in the first row. Leave blank to start after Due now.'));
       body.append(field('Show completed tasks for', input(draft.showCompletedDays, 'Show completed tasks for', (v) => draft.showCompletedDays = v, 'number'), 'Days after completion. Set to 0 to hide completed cards.'));
       part(body, 'tt-settings-filters', 'Filters', 'Filter by tags, note folders and note properties. Put filters in a group to combine them another way.');
       body.append(groupEditor(draft, draft.filter, [], boardScope));

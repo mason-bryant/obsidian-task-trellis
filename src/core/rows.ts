@@ -1,4 +1,4 @@
-import { addDays, dayLabel, maxDate, shortLabel, startOfWeek, type ISODate } from './dates.ts';
+import { addDays, dayLabel, isISODate, maxDate, shortLabel, startOfWeek, type ISODate } from './dates.ts';
 import type { BoardConfig } from './boardConfig.ts';
 
 export type RowKind = 'none' | 'now' | 'week' | 'later';
@@ -26,23 +26,27 @@ export function dueNowEnd(config: BoardConfig, today: ISODate): ISODate {
  * Rows for `today`: No due date, Due now (overdue through the window's end), one row per week up
  * to the horizon, then Later. The first week row starts the day after Due now ends, so with a
  * window in days it can be partial.
+ *
+ * A board's custom start date moves the week rows to the week of that date. Anything due before
+ * then stays in the first row, which is named for the range it covers, so no date is hidden.
  */
 export function computeRows(config: BoardConfig, today: ISODate): RowDef[] {
   const nowEnd = dueNowEnd(config, today);
   const firstDay = addDays(nowEnd, 1);
+  const defaultWeek = startOfWeek(firstDay, config.weekStart);
+  const startWeek = config.dateStart && isISODate(config.dateStart) ? startOfWeek(config.dateStart, config.weekStart) : defaultWeek;
+  const firstWeek = startWeek > defaultWeek ? startWeek : defaultWeek;
   const rows: RowDef[] = [
     { id: 'none', kind: 'none', label: 'No due date', detail: '', dropDate: null },
     {
       id: 'now',
       kind: 'now',
-      label: 'Due now',
-      detail: nowEnd === today ? 'today' : `through ${dayLabel(nowEnd)}`,
-      to: nowEnd,
+      label: firstWeek === defaultWeek ? 'Due now' : `Before ${shortLabel(firstWeek)}`,
+      detail: firstWeek === defaultWeek ? (nowEnd === today ? 'today' : `through ${dayLabel(nowEnd)}`) : '',
+      to: firstWeek === defaultWeek ? nowEnd : addDays(firstWeek, -1),
       dropDate: nowEnd,
     },
   ];
-
-  const firstWeek = startOfWeek(firstDay, config.weekStart);
   for (let i = 0; i < config.weekHorizon; i++) {
     const start = addDays(firstWeek, i * 7);
     const from = maxDate(start, firstDay);
@@ -59,7 +63,9 @@ export function computeRows(config: BoardConfig, today: ISODate): RowDef[] {
     });
   }
 
-  const laterFrom = config.weekHorizon > 0 ? addDays(firstWeek, config.weekHorizon * 7) : firstDay;
+  const laterFrom = config.weekHorizon > 0
+    ? addDays(firstWeek, config.weekHorizon * 7)
+    : firstWeek === defaultWeek ? firstDay : firstWeek;
   rows.push({
     id: 'later',
     kind: 'later',

@@ -62,9 +62,10 @@ describe('board settings tabs', () => {
     const [column, due, match] = ['[aria-label="Column 1 name"]', '[aria-label="Due now window"]', '[aria-label="Filters"]'].map((s) => ui.panel().querySelector(s)!);
     expect(after(column!, due!)).toBeTruthy();
     expect(after(due!, match!)).toBeTruthy();
-    for (const name of ['Window unit', 'Future week rows', 'Weeks start on', 'Show completed tasks for', 'Done column', 'No due date column']) {
+    for (const name of ['Window unit', 'Future week rows', 'Weeks start on', 'Date rows start', 'Show completed tasks for', 'Done column', 'No due date column']) {
       expect(ui.panel().querySelector(`[aria-label="${name}"]`), name).not.toBeNull();
     }
+    expect(ui.panel().querySelector<HTMLInputElement>('input[aria-label="Date rows start"]')!.type).toBe('date');
     // Dragging a column scrolls the panel, so columns have to be directly in it.
     expect(ui.panel().querySelector('.tt-column-editor')!.parentElement).toBe(ui.panel());
   });
