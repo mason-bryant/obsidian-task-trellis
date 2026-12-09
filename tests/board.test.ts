@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyEdit, buildBoard, columnOf, moveChoices, planDrop, quickMoveTarget, taskId, type BoardTask, type MoveChoice } from '../src/core/board.ts';
 import { destinationFor, newBoardFrontmatter, parseBoardConfig, type BoardConfig } from '../src/core/boardConfig.ts';
-import { dayLabel, startOfWeek } from '../src/core/dates.ts';
+import { dayLabel, shortLabel, startOfWeek } from '../src/core/dates.ts';
 import { computeRows, rowForDue } from '../src/core/rows.ts';
 import { planReorder } from '../src/core/sort.ts';
 import { parseTaskLine, setClosedFallback } from '../src/core/taskLine.ts';
@@ -125,6 +125,14 @@ describe('due now settings', () => {
   it('a week count of zero still means this week', () => {
     expect(config({ 'due-now': 0, 'due-now-unit': 'weeks' }).dueNow).toBe(1);
   });
+
+  it('reads a date start, and ignores one that is not a date', () => {
+    expect(config({ 'date-start': '2027-02-02' }).dateStart).toBe('2027-02-02');
+    expect(config({}).dateStart).toBeNull();
+    const r = parseBoardConfig('B', { 'date-start': 'next month' });
+    expect(r.config.dateStart).toBeNull();
+    expect(r.warnings).toHaveLength(1);
+  });
 });
 
 describe('computeRows', () => {
@@ -174,6 +182,25 @@ describe('computeRows', () => {
     expect(startOfWeek('2026-10-21', 0)).toBe('2026-10-18');
     const r = computeRows(config({ 'week-start': 'sunday', 'due-now': 4 }), TODAY);
     expect(r[2]).toMatchObject({ id: 'week-2026-10-25', from: '2026-10-26', to: '2026-10-31' });
+  });
+
+  it('starts the week rows at a custom date, keeping earlier dates in the first row', () => {
+    const r = computeRows(config({ 'date-start': '2027-02-02' }), TODAY);
+    expect(r.map((x) => x.id)).toEqual(['none', 'now', 'week-2027-02-01', 'week-2027-02-08', 'later']);
+    expect(r[1]).toMatchObject({ label: `Before ${shortLabel('2027-02-01')}`, detail: '', to: '2027-01-31', dropDate: '2026-10-28' });
+    expect(r[2]).toMatchObject({ label: `Week of ${shortLabel('2027-02-01')}`, from: '2027-02-01', to: '2027-02-07' });
+    expect(r[4]).toMatchObject({ from: '2027-02-15' });
+    expect(rowForDue(r, '2026-12-01').id).toBe('now');
+    expect(rowForDue(r, '2027-01-31').id).toBe('now');
+    expect(rowForDue(r, '2027-02-01').id).toBe('week-2027-02-01');
+    expect(rowForDue(r, '2027-02-15').id).toBe('later');
+    for (const row of r) expect(rowForDue(r, row.dropDate ?? undefined).id).toBe(row.id);
+  });
+
+  it('keeps the usual rows when the custom date is not later', () => {
+    const usual = computeRows(config(), TODAY);
+    expect(computeRows(config({ 'date-start': '2026-10-20' }), TODAY)).toEqual(usual);
+    expect(computeRows(config({ 'date-start': '2026-10-26' }), TODAY)).toEqual(usual);
   });
 });
 

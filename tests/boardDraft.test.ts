@@ -101,6 +101,16 @@ describe('board settings draft', () => {
     expect(convertDueNow('', 'weeks')).toBe('1');
   });
 
+  it('saves a date start, and leaves it out when blank', () => {
+    const draft = draftFromConfig(original);
+    draft.dateStart = '2027-02-02';
+    expect(draftToFrontmatter(draft, original).frontmatter['date-start']).toBe('2027-02-02');
+    draft.dateStart = '';
+    expect(draftToFrontmatter(draft, original).frontmatter['date-start']).toBeUndefined();
+    draft.dateStart = 'February';
+    expect(draftToFrontmatter(draft, original).errors).toContain('Date rows start must be a date such as 2027-02-02, or blank.');
+  });
+
   it('requires a note when new tasks go to a specific note', () => {
     const draft = draftFromConfig(original);
     draft.newTasks = 'note';

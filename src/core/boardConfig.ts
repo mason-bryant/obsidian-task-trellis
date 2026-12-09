@@ -7,6 +7,7 @@ import { slugify } from './taskLine.ts';
 import { scalarText, stringList } from './frontmatterValues.ts';
 import { filterFrontmatter, readFilter } from './filterTree.ts';
 import type { FilterSet } from './filters.ts';
+import { isISODate, type ISODate } from './dates.ts';
 
 export type BoardColumn = { id: string; label: string };
 
@@ -43,6 +44,8 @@ export type BoardConfig = FilterSet & {
   dueNow: number;
   dueNowUnit: DueNowUnit;
   weekHorizon: number;
+  /** First day of the date rows, or null to start after the Due now window. */
+  dateStart: ISODate | null;
   /** 0 = Sunday, 1 = Monday. */
   weekStart: number;
   /** 0 hides completed tasks. */
@@ -112,6 +115,7 @@ export const FM = {
   dueNow: 'due-now',
   dueNowUnit: 'due-now-unit',
   weekHorizon: 'week-horizon',
+  dateStart: 'date-start',
   weekStart: 'week-start',
   filter: 'filter',
   filterProperties: 'filter-properties',
@@ -258,6 +262,7 @@ export function parseBoardConfig(
       undatedScroll: boolSetting(f[FM.undatedScroll], false),
       ...dueNowSetting(f, warnings),
       weekHorizon: intSetting(f[FM.weekHorizon], 2, 0, 52),
+      dateStart: dateStartSetting(f[FM.dateStart], warnings),
       weekStart: weekStartSetting(f[FM.weekStart], warnings),
       filter: readFilter(f, warnings, 'The board’s filter'),
       showCompletedDays: intSetting(f[FM.showCompletedDays], 7, 0, 3650),
@@ -313,6 +318,15 @@ function dueNowSetting(f: Record<string, unknown>, warnings: string[]): { dueNow
 function intSetting(raw: unknown, fallback: number, min: number, max: number): number {
   const n = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() ? Number(raw) : NaN;
   return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
+}
+
+function dateStartSetting(raw: unknown, warnings: string[]): ISODate | null {
+  if (raw === undefined || raw === null) return null;
+  const text = scalarText(raw).trim();
+  if (!text) return null;
+  if (isISODate(text)) return text;
+  warnings.push(`date-start “${String(text)}” is not a date (YYYY-MM-DD); ignoring it.`);
+  return null;
 }
 
 function weekStartSetting(raw: unknown, warnings: string[]): number {

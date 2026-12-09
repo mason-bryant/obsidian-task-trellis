@@ -5,6 +5,7 @@ import { filterFrontmatter } from './filterTree.ts';
 import { quickFilterFrontmatter, type QuickDue, type QuickPriority } from './quickFilters.ts';
 import { colorRuleFrontmatter, type CardPattern } from './colorRules.ts';
 import { normalizeLabelColor } from './labels.ts';
+import { isISODate } from './dates.ts';
 import { slugify, type ParsedTask } from './taskLine.ts';
 
 /** A column being edited; `originalId` ties it to the column it was, so a rename can retag its tasks. */
@@ -54,6 +55,7 @@ export type BoardDraft = DraftFilterSet & {
   dueNow: string;
   dueNowUnit: DueNowUnit;
   weekHorizon: string;
+  dateStart: string;
   weekStart: number;
   showCompletedDays: string;
   compact: boolean;
@@ -97,6 +99,7 @@ export function draftFromConfig(config: BoardConfig): BoardDraft {
     dueNow: String(config.dueNow),
     dueNowUnit: config.dueNowUnit,
     weekHorizon: String(config.weekHorizon),
+    dateStart: config.dateStart ?? '',
     weekStart: config.weekStart,
     showCompletedDays: String(config.showCompletedDays),
     compact: config.compact,
@@ -163,6 +166,8 @@ export function draftToFrontmatter(draft: BoardDraft, original: BoardConfig): Dr
 
   const done = columns[draft.doneIndex];
   const undated = columns[draft.undatedIndex];
+  const dateStart = draft.dateStart.trim();
+  if (dateStart && !isISODate(dateStart)) errors.push('Date rows start must be a date such as 2027-02-02, or blank.');
   if (undated && draft.undatedIndex === draft.doneIndex) errors.push('Done and No due date can’t be the same column.');
   else if (undated && columns.length - (done ? 1 : 0) < 2) errors.push('The No due date column needs another column beside it, other than Done.');
   const frontmatter: Record<string, unknown> = {
@@ -180,6 +185,8 @@ export function draftToFrontmatter(draft: BoardDraft, original: BoardConfig): Dr
         : intField('Due now window', draft.dueNow, 0, 365, errors),
     [FM.dueNowUnit]: draft.dueNowUnit,
     [FM.weekHorizon]: intField('Future week rows', draft.weekHorizon, 0, 52, errors),
+    // Left out when blank, so boards that start after Due now don't gain the property.
+    [FM.dateStart]: dateStart && isISODate(dateStart) ? dateStart : undefined,
     [FM.weekStart]: (WEEKDAY_NAMES[draft.weekStart] ?? 'Monday').toLowerCase(),
     ...rules,
     [FM.quickFilters]: quickFilters,

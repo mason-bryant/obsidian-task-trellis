@@ -63,6 +63,7 @@ These properties are stored in the board note. The settings form handles the usu
 | `due-now` | 7, or 1 for weeks | Size of the Due now window, in `due-now-unit`s. Due now also holds overdue tasks. |
 | `due-now-unit` | days | `days`: through today + `due-now` days. `weeks`: through the last day of the `due-now`-th week, counting this week as 1 (Sunday, with Monday week starts). |
 | `week-horizon` | 2 | Number of week rows after Due now. Everything later goes in Later. |
+| `date-start` | none | First day of the date rows, written by **Date rows start** in the Setup tab. Week rows begin with the week of this date; anything due earlier stays in the first row. Leave it empty to start after Due now. |
 | `week-start` | monday | First day of a week row. |
 | `filter` | none | The board's filters as `and`, `or` and `not` groups, when the lists below can't hold them. Written by **Filters** in the Setup tab; see [How filters are saved](filters.md#how-filters-are-saved). With `filter`, the lists below are ignored. |
 | `filter-properties` | none | `key: value1, value2` per item. The task's note must match every item. |
