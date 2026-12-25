@@ -1016,6 +1016,10 @@ button.tt-board-template[aria-pressed='true'] { outline: 2px solid var(--interac
 .tt-label-edit svg { width: 20px; height: 20px; }
 .tt-label-picker .tt-label-create { width: 100%; min-height: 44px; justify-content: flex-start; }
 .tt-label-editor { display: flex; flex-direction: column; gap: 16px; }
+.tt-label-picker .tt-label-delete { align-self: flex-start; }
+.tt-label-picker .tt-label-delete-warning { margin: 0; overflow-wrap: anywhere; }
+.tt-label-picker .tt-confirm-actions { flex-wrap: wrap; }
+.tt-label-picker .tt-label-delete, .tt-label-picker .tt-confirm-actions .tt-button { min-height: 44px; }
 .tt-label-field { display: flex; flex-direction: column; gap: 6px; }
 .tt-label-colors { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .tt-label-picker .tt-label-color { height: 44px; padding: 0; box-shadow: none; border: 2px solid transparent; }

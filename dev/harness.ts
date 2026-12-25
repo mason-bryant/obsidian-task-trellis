@@ -10,7 +10,7 @@ import { renderWhatsNew, type WhatsNewOptions } from '../src/ui/renderWhatsNew.t
 import { applyLabelScheme } from '../src/core/labelSchemes.ts';
 import { destinationAdvice } from '../src/core/setup.ts';
 import { prepareEditorModal } from '../src/ui/editorHeader.ts';
-import { saveLabelDefinition, setTaskLabels, taskLabels } from '../src/core/labels.ts';
+import { deleteLabelDefinition, saveLabelDefinition, setTaskLabels, taskLabels } from '../src/core/labels.ts';
 import { renderLabelPicker } from '../src/ui/renderLabelPicker.ts';
 import { activeQuickFilterIds, setActiveQuickFilterIds, setSubtaskCollapse } from '../src/core/collapse.ts';
 import { previewIcon } from './icons.ts';
@@ -357,8 +357,10 @@ function pickLabels(selected: string[], saveSelection: (ids: string[]) => Promis
   dialog.append(body); document.body.append(dialog);
   const chrome = prepareEditorModal(dialog);
   dialog.onclose = () => { chrome.destroy(); dialog.remove(); onClose(); };
-  dialog.onclick = (event) => { if (event.target === dialog) dialog.close(); };
-  renderLabelPicker(body, config.labels, selected, {
+  const close = () => { if (!picker.back()) dialog.close(); };
+  dialog.onclick = (event) => { if (event.target === dialog) close(); };
+  dialog.oncancel = (event) => { event.preventDefault(); close(); };
+  const picker = renderLabelPicker(body, config.labels, selected, {
     header: chrome.header, onClose: () => dialog.close(),
     showSearch: new URLSearchParams(location.search).has('label-search'),
     icon: previewIcon,
@@ -371,6 +373,11 @@ function pickLabels(selected: string[], saveSelection: (ids: string[]) => Promis
     saveSelection,
     saveLabel: async (label, intent) => {
       const result = saveLabelDefinition(config.labels, label, intent, config.labelNext);
+      config.labels = result.labels; config.labelNext = result.next;
+      render(); return result;
+    },
+    deleteLabel: async (id) => {
+      const result = deleteLabelDefinition(config.labels, id, config.labelNext);
       config.labels = result.labels; config.labelNext = result.next;
       render(); return result;
     },
