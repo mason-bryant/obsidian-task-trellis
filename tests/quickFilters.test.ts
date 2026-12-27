@@ -295,7 +295,7 @@ describe('quick filter settings', () => {
     const ui = editor(); ui.expand(1);
     const box = ui.checkbox(1, 'Single select');
     expect(box.checked).toBe(false);
-    expect(box.closest('label')!.nextElementSibling!.textContent).toBe('When selected, this filter clears the other quick filter selections.');
+    expect(box.closest('label')!.nextElementSibling!.textContent).toBe('Selecting this filter clears all other quick filters. Selecting any other quick filter clears this one.');
     expect((ui.saved().frontmatter['quick-filters'] as Record<string, unknown>[])[1]).not.toHaveProperty('single-select');
     ui.tick(1, 'Single select');
     expect(ui.saved().config.quickFilters.map((f) => f.singleSelect)).toEqual([false, true, false]);

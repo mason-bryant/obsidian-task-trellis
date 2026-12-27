@@ -92,7 +92,7 @@ What to check for each kind of UI change. The rules being checked are in the [UX
 - A rule that can't be read, such as a mapping under `include-tags`, on the board, a quick filter and a color rule: no tasks and a warning. Save something else and it stays; choose new rules and it goes.
 - A board and a column called Constructor and `__proto__`: cards stay in their columns, moves stick, widths and collapsed rows are kept.
 - Tasks without labels, renamed labels, hidden filters, the overflow menu and one chosen column.
-- Single select: with two filters set to it and one without, press them in each order from the toolbar and from the menu. A single-select filter turns the others off, including ones inside the menu, whose count updates, and announces how many; the filter without it adds to what's on.
+- Try two Single select filters and two regular filters on the toolbar and in the menu. Combine the regular filters, select a Single select filter, switch to the other Single select filter, then select a regular filter. Only the regular filters can stay on together. Check the menu count, checkmarks and announcements in both directions. Press an active filter again to turn it off.
 - Completed cards stay struck through and overdue cards keep their red bar while selecting, and a click in the bulk bar that misses its buttons keeps the selection.
 - Modifier-click, ranges within a column, Select all with collapsed rows, clicking away to stop selecting, and selection kept while the bulk editor is open. Closing the bulk editor, saved or cancelled, returns focus to its button, and Undo while selecting keeps focus on the board, so Escape still ends selecting.
 - Partial writes, edits made after selecting, selection kept after an edit, and Undo.

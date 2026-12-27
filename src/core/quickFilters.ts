@@ -40,7 +40,7 @@ export type QuickFilter = TaskCriteria & {
   show: boolean;
   /** Allow a subtask to satisfy this filter while keeping its parent as context. */
   matchSubtasks: boolean;
-  /** Turning it on turns the board's other quick filters off. */
+  /** Selecting this filter clears the others, and selecting another clears this one. */
   singleSelect: boolean;
 };
 
@@ -164,12 +164,13 @@ export function activeQuickFilters(config: BoardConfig, activeIds: string[]): Qu
 }
 
 /**
- * The ids that are on once `id` is pressed: off if it was on. Turning on a single-select filter
- * turns every other one off; any other filter is added to those already on.
+ * Pressing an active filter turns it off. Only regular filters can combine with each other.
  */
 export function toggleQuickFilter(filters: Pick<QuickFilter, 'id' | 'singleSelect'>[], activeIds: string[], id: string): string[] {
   if (activeIds.includes(id)) return activeIds.filter((v) => v !== id);
-  return filters.find((f) => f.id === id)?.singleSelect ? [id] : [...activeIds, id];
+  const exclusive = new Set(filters.filter((f) => f.singleSelect).map((f) => f.id));
+  if (exclusive.has(id)) return [id];
+  return [...activeIds.filter((active) => !exclusive.has(active)), id];
 }
 
 export function taskMatchesCriteria(

@@ -15,7 +15,7 @@ export function renderQuickFilters(root: HTMLElement, config: BoardConfig, activ
   const filters = config.quickFilters.filter((filter) => filter.show);
   const select = (id: string) => {
     const next = toggleQuickFilter(filters, active, id);
-    // The pressed button says its own state; the filters a single-select one turned off aren't said anywhere else.
+    // The pressed button says its own state. Announce other filters it turned off, including those in the menu.
     const cleared = filters.filter((f) => f.id !== id && active.includes(f.id) && !next.includes(f.id)).length;
     if (cleared) announce(root, `${filters.find((f) => f.id === id)!.name} on. ${cleared === 1 ? '1 other quick filter' : `${cleared} other quick filters`} turned off.`);
     toggle(next);
