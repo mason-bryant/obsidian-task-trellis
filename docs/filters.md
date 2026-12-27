@@ -115,6 +115,8 @@ Within Priority, Labels or Due, any checked choice can match. Every part you fil
 
 **Match subtasks** is off by default for each quick filter. With it off, only main tasks can bring a card into the filtered view; their existing subtasks remain available through the normal expand control. Turn it on to let a matching subtask bring its parent into view. When combining filters, filters without this option must match the main task. Enabled filters can match that task or the same subtask—separate siblings cannot satisfy different filters.
 
+**Single select** is off by default. Turn it on for a quick filter you want to use on its own. Selecting that filter clears every other quick filter. Selecting any other quick filter clears it, even if the new filter has Single select turned off. Regular filters still combine with each other. Select an active filter again to turn it off. Changing the option in settings leaves current selections in place.
+
 A parent brought in only for context is marked **Matching subtask** and stays in its usual column and date row. Matching branches are expanded temporarily, including intervening parents, and the matching subtasks retain their own dates. Other siblings are behind **Show other subtasks**. These disclosures do not overwrite your saved collapse settings; turning the filters off restores the normal view. Matching branches are also revealed inside collapsed rows and past card limits. The usual completed-task visibility rules still apply when deciding whether a subtask can match.
 
 Quick filters do not widen the underlying board's task membership. If an eligible subtask has ancestors outside the board, those ancestors appear as compact context headings that open the source note, not as editable board cards. Parents shown only for context are excluded from bulk selection; bulk editing applies to the cards that match directly, including a subtask shown as a card of its own.
@@ -141,6 +143,11 @@ quick-filters:
     show: true
     due: [overdue]
     match-subtasks: true
+  - id: urgent
+    name: Urgent
+    show: true
+    single-select: true
+    filter-properties: ["urgency: now"]
 ```
 
 `id` keeps a filter's on/off state when it's renamed. Set `quick-filters: []` for a board with none.

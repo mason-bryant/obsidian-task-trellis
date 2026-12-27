@@ -45,6 +45,24 @@ function plugin(data: unknown, files: Record<string, string> = {}, layoutReady =
 afterEach(() => { vi.restoreAllMocks(); notices.length = 0; });
 
 describe('the copy of the plugin settings', () => {
+  it('remembers Hide empty weeks per board and keeps temporarily hidden rows and filters', async () => {
+    const t = plugin({ collapsed: { house: { 'week-2099-01-05': true, 'more:week-2099-01-05': false, 'week-2000-01-03': true } } });
+    await t.internals.loadSettings();
+    expect(t.p.hidesEmptyWeeks('house')).toBe(false);
+    await t.p.setHideEmptyWeeks('house', true);
+    await t.p.setActiveQuickFilters('house', ['high-priority']);
+    await t.p.toggleRow('house', 'now');
+    await t.internals.loadSettings();
+    expect(t.p.hidesEmptyWeeks('house')).toBe(true);
+    expect(t.p.hidesEmptyWeeks('work')).toBe(false);
+    await t.p.setHideEmptyWeeks('house', false);
+    expect(t.p.activeQuickFilters('house')).toEqual(['high-priority']);
+    expect(t.p.isRowCollapsed('house', 'week-2099-01-05')).toBe(true);
+    expect(t.p.isRowCollapsed('house', 'more:week-2099-01-05')).toBe(false);
+    expect(t.p.isRowCollapsed('house', 'week-2000-01-03')).toBe(false);
+    expect(JSON.parse(t.vault.files[COPY]!).settings.collapsed.house).toEqual(t.p.settings.collapsed.house);
+  });
+
   it('is saved beside the rename records with every save, in a folder made for it', async () => {
     const t = plugin(null);
     const settings = { ...DEFAULT_SETTINGS, boardsFolder: 'Work/Boards', excludedFolders: ['Archive'] };

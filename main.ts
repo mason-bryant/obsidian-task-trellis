@@ -20,7 +20,7 @@ import {
 } from 'obsidian';
 import { BOARD_NOTE_TEXT, duplicateBoardFrontmatter, FM, parseBoardConfig, type BoardConfig } from './src/core/boardConfig.ts';
 import { BOARD_TEMPLATES, EXAMPLES_FOLDER, exampleNote, templateFrontmatter, type BoardTemplateId } from './src/core/boardTemplates.ts';
-import { todayISO } from './src/core/dates.ts';
+import { addDays, todayISO } from './src/core/dates.ts';
 import { NewBoardModal } from './src/obsidian/NewBoardModal.ts';
 import { unseenFeatures } from './src/core/whatsNew.ts';
 import { notice } from './src/obsidian/notice.ts';
@@ -337,17 +337,27 @@ export default class TaskTrellisPlugin extends Plugin {
     return this.settings.collapsed[slug]?.[rowId] ?? (rowId === 'later' || rowId.startsWith('more:'));
   }
 
-  /** Flips a row, a Done "more" list or a card's subtasks, and forgets week rows that have scrolled off the board. */
-  async toggleRow(slug: string, rowId: string, currentRowIds: string[]): Promise<void> {
+  /** Keep temporarily hidden weeks, but forget each week once all seven days are past. */
+  async toggleRow(slug: string, rowId: string): Promise<void> {
     const rows = { ...(this.settings.collapsed[slug] ?? {}) };
     rows[rowId] = !this.isRowCollapsed(slug, rowId);
+    const oldestWeek = `week-${addDays(todayISO(), -6)}`;
     for (const id of Object.keys(rows)) {
       const row = id.replace(/^more:/, '');
-      if (row.startsWith('week-') && !currentRowIds.includes(row)) delete rows[id];
+      if (row.startsWith('week-') && row < oldestWeek) delete rows[id];
       // Subtask lists start open, so only the collapsed ones need remembering.
       if (id.startsWith('sub:') && !rows[id]) delete rows[id];
     }
     this.settings.collapsed[slug] = rows;
+    await this.saveSettings();
+  }
+
+  hidesEmptyWeeks(slug: string): boolean {
+    return this.settings.collapsed[slug]?.['view:hide-empty-weeks'] === true;
+  }
+
+  async setHideEmptyWeeks(slug: string, hide: boolean): Promise<void> {
+    this.settings.collapsed[slug] = { ...this.settings.collapsed[slug], 'view:hide-empty-weeks': hide };
     await this.saveSettings();
   }
 

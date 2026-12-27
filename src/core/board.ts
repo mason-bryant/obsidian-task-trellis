@@ -30,6 +30,7 @@ export type BoardModel = {
   config: BoardConfig;
   today: ISODate;
   rows: RowDef[];
+  hideEmptyWeeks: boolean;
   columns: BoardColumn[];
   /** rowId → columnId → cards in display order. */
   cells: Record<string, Record<string, BoardTask[]>>;
@@ -109,13 +110,8 @@ export function buildBoard(
   noteTagsOf: (path: string) => string[] = () => [],
   activeQuickFilterIds: string[] = [],
   search = '',
+  hideEmptyWeeks = false,
 ): BoardModel {
-  const rows = computeRows(config, today);
-  const cells: BoardModel['cells'] = {};
-  for (const row of rows) {
-    cells[row.id] = Object.fromEntries(config.columns.map((c) => [c.id, [] as BoardTask[]]));
-  }
-
   // A task under a parent that is on the board goes with the parent, whatever its own date, column
   // or done date; otherwise it's a card of its own if it passes the board's filters.
   const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -141,19 +137,14 @@ export function buildBoard(
     return result;
   };
 
-  const rowOf: Record<string, string> = {};
   const subtasks: Record<string, BoardTask[]> = {};
-  let total = 0;
+  let cards: BoardTask[] = [];
   for (const task of tasks) {
     const where = place(task);
     if (where === 'subtask') {
       (subtasks[task.parentId!] ??= []).push(task);
     } else if (where === 'card') {
-      const column = columnOf(task, config);
-      const row = rowOfTask(task, rows, config);
-      cells[row.id]![column]!.push(task);
-      rowOf[task.id] = row.id;
-      total++;
+      cards.push(task);
     }
   }
   for (const list of Object.values(subtasks)) {
@@ -165,21 +156,17 @@ export function buildBoard(
   const narrowing: (QuickFilter | { term: string; matchSubtasks: true })[] = [...quick, ...terms.map((term) => ({ term, matchSubtasks: true as const }))];
   const haystacks = new Map<string, string>();
   const haystack = (task: BoardTask) => {
-    if (!haystacks.has(task.id)) haystacks.set(task.id, searchText(task, config, rowOf[task.id] !== undefined));
+    if (!haystacks.has(task.id)) haystacks.set(task.id, searchText(task, config, placement.get(task.id) === 'card'));
     return haystacks.get(task.id)!;
   };
   let quickContext: QuickFilterContext | undefined;
   if (narrowing.length) {
-    const cards = Object.values(cells).flatMap((row) => Object.values(row).flat());
     const { keep, context } = filterTaskFamilies(cards, subtasks, byId, narrowing,
       // Search finds anything a card shows; a quick filter leaves out a subtask completed too long ago.
       (task, filter) => 'term' in filter ? haystack(task).includes(filter.term)
         : (!task.parentId || isShown(task, config, today)) && taskMatchesCriteria(task, filter, config, today, frontmatterOf(task.path), tagsFor(task.path)));
     quickContext = context;
-    for (const row of Object.values(cells)) {
-      for (const [column, list] of Object.entries(row)) row[column] = list.filter((task) => keep.has(task.id));
-    }
-    for (const id of Object.keys(rowOf)) if (!keep.has(id)) delete rowOf[id];
+    cards = cards.filter((task) => keep.has(task.id));
     // Exclude hidden families from bulk helpers and collapse controls as well as from the cells.
     const visible = new Set<string>();
     const pending = [...keep];
@@ -189,13 +176,25 @@ export function buildBoard(
       visible.add(id); pending.push(...(subtasks[id] ?? []).map((t) => t.id));
     }
     for (const id of Object.keys(subtasks)) if (!visible.has(id)) delete subtasks[id];
-    total = keep.size;
+  }
+
+  // Choose weeks across all columns, after filtering and before any rows are collapsed.
+  const rows = computeRows(config, today, hideEmptyWeeks ? cards : undefined);
+  const cells: BoardModel['cells'] = {};
+  const rowOf: Record<string, string> = {};
+  for (const row of rows) {
+    cells[row.id] = Object.fromEntries(config.columns.map((c) => [c.id, [] as BoardTask[]]));
+  }
+  for (const task of cards) {
+    const row = rowOfTask(task, rows, config) ?? rows[rows.length - 1]!;
+    cells[row.id]![columnOf(task, config)]!.push(task);
+    rowOf[task.id] = row.id;
   }
 
   // Only cards are colored; subtasks inside a card share its color.
   const colors: Record<string, ColorRule> = {};
   if (config.colorRules.length) {
-    for (const task of Object.values(cells).flatMap((row) => Object.values(row).flat())) {
+    for (const task of cards) {
       const rule = config.colorRules.find((r) => taskMatchesCriteria(task, r, config, today, frontmatterOf(task.path), tagsFor(task.path)));
       if (rule) colors[task.id] = rule;
     }
@@ -210,7 +209,7 @@ export function buildBoard(
   }
 
   return {
-    config, today, rows, columns: config.columns, cells, rowOf, subtasks, total,
+    config, today, rows, hideEmptyWeeks, columns: config.columns, cells, rowOf, subtasks, total: cards.length,
     activeQuickFilters: quick.map((f) => f.id), search: terms.length ? search.trim() : '', quickContext, colors,
   };
 }
@@ -219,7 +218,7 @@ export function buildBoard(
  * The row a task's own date puts it in. The No due date column replaces the No due date row, so
  * undated tasks outside it (completed ones in Done) sit in Due now.
  */
-function rowOfTask(task: ParsedTask, rows: RowDef[], config: BoardConfig): RowDef {
+function rowOfTask(task: ParsedTask, rows: RowDef[], config: BoardConfig): RowDef | undefined {
   return !task.dueDate && config.undatedColumn && columnOf(task, config) !== config.undatedColumn
     ? rows.find((r) => r.kind === 'now')!
     : rowForDue(rows, task.dueDate);
@@ -301,7 +300,7 @@ export function planPromotion(model: BoardModel, subtaskId: string, target: Drop
   const card = subtask && cardOfSubtask(model, subtask);
   if (!subtask || !card) return null;
   const { config } = model;
-  const edits = planPlacement(model, subtask, rowOfTask(subtask, model.rows, config).id, target);
+  const edits = planPlacement(model, subtask, rowOfTask(subtask, model.rows, config)?.id, target);
   const edit = edits.get(subtask.id);
   if (!edit) return null;
   if (config.doneColumn && subtask.closed && target.columnId !== config.doneColumn) edit.closed = false;
@@ -328,7 +327,7 @@ export function cardOfSubtask(model: BoardModel, subtask: BoardTask): BoardTask 
   return undefined;
 }
 
-function planPlacement(model: BoardModel, dragged: BoardTask, fromRowId: string, target: DropTarget): Map<string, TaskEdit> {
+function planPlacement(model: BoardModel, dragged: BoardTask, fromRowId: string | undefined, target: DropTarget): Map<string, TaskEdit> {
   const { config } = model;
   const draggedId = dragged.id;
   const targetRow = model.rows.find((r) => r.id === target.rowId);
@@ -412,7 +411,10 @@ export function moveChoices(model: BoardModel, task: BoardTask): MoveChoices | n
   const columnId = columnOf(card, config);
   const undated = columnId === config.undatedColumn;
   const nowId = model.rows.find((r) => r.kind === 'now')!.id;
-  const effect = (target: DropTarget) => moveEffect(isSubtask ? planPromotion(model, task.id, target)?.edits.get(task.id) : planDrop(model, task.id, target).get(task.id));
+  const effect = (target: DropTarget) => moveEffect(
+    isSubtask ? planPromotion(model, task.id, target)?.edits.get(task.id) : planDrop(model, task.id, target).get(task.id),
+    model.hideEmptyWeeks ? model.today : undefined,
+  );
   const choice = (label: string, toRow: string, toColumn: string, index = model.cells[toRow]?.[toColumn]?.length ?? 0): MoveChoice => {
     const target = { rowId: toRow, columnId: toColumn, index };
     const current = !isSubtask && toRow === rowId && toColumn === columnId;
@@ -429,11 +431,11 @@ export function moveChoices(model: BoardModel, task: BoardTask): MoveChoices | n
   };
 }
 
-function moveEffect(edit: TaskEdit | undefined): string {
+function moveEffect(edit: TaskEdit | undefined, today?: ISODate): string {
   const effects: string[] = [];
   if (edit?.closed) effects.push('completes it');
   if (edit?.due === null) effects.push('removes the due date');
-  else if (edit?.due) effects.push(`due ${shortLabel(edit.due)}`);
+  else if (edit?.due) effects.push(`due ${shortLabel(edit.due, today)}`);
   return effects.join(', ');
 }
 

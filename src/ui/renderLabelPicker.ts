@@ -17,6 +17,8 @@ export type LabelPickerHost = {
   labelNext?: number;
   /** Returns the current board palette after saving just this definition, which may renumber a new label. */
   saveLabel(label: BoardLabel, intent: 'create' | 'update'): Promise<{ labels: BoardLabel[]; savedId: string }>;
+  /** Deletes only the board definition; existing task tags and filter rules stay intact. */
+  deleteLabel(id: string): Promise<{ labels: BoardLabel[] }>;
 };
 
 /** Shared picker/editor used by the native Obsidian modal and browser preview. */
@@ -37,12 +39,12 @@ export function renderLabelPicker(root: HTMLElement, initial: BoardLabel[], assi
   };
   const button = (text: string, cls = '') => { const b = node('button', cls, text); b.type = 'button'; return b; };
   const error = node('p', 'tt-label-error'); error.setAttribute('role', 'alert'); error.hidden = true;
-  async function save(action: () => Promise<void>): Promise<void> {
+  async function save(action: () => Promise<void>, progress?: string): Promise<void> {
     if (busy) return;
     busy = true; host.onBusyChange?.(true); error.hidden = true;
     const controls = [...root.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')];
     const disabled = controls.map((c) => c.disabled);
-    header.setBusy(true);
+    header.setBusy(true, progress);
     controls.forEach((c) => { c.disabled = true; }); root.setAttribute('aria-busy', 'true');
     try { await action(); }
     catch (e) { error.textContent = e instanceof Error ? e.message : 'Could not save labels. Please try again.'; error.hidden = false; }
@@ -170,10 +172,49 @@ export function renderLabelPicker(root: HTMLElement, initial: BoardLabel[], assi
       preview.style.backgroundColor = color; preview.style.color = labelTextColor(color);
     }
     name.oninput = update;
-    header = renderEditorHeader(headerSlot, 'Edit label', (el, name) => host.icon(el, name), () => form.requestSubmit(), () => goBack?.(), 'Save label');
+    const editorHeader = () => {
+      header = renderEditorHeader(headerSlot, 'Edit label', (el, name) => host.icon(el, name), () => form.requestSubmit(), () => goBack?.(), 'Save label');
+    };
+    editorHeader();
     form.append(preview, nameField, node('div', 'tt-label-field', 'Color'), colors.element, hexField,
       node('p', 'tt-label-help', 'Changes apply to every task using this label on this board.'),
       node('p', 'tt-label-help', intent === 'create' ? 'A permanent tag ID will be assigned when you save.' : `Permanent tag ID: ${label.id}`));
+    if (intent === 'update') {
+      const remove = button('', 'tt-button tt-button--danger tt-label-delete');
+      const icon = node('span', 'tt-icon'); icon.setAttribute('aria-hidden', 'true'); host.icon(icon, 'trash-2');
+      remove.append(icon, node('span', '', 'Delete label…'));
+      remove.onclick = () => {
+        const restore = () => {
+          goBack = () => picker(label.id);
+          root.replaceChildren(); if (!host.header) root.append(headerSlot);
+          error.hidden = true; editorHeader(); root.append(form, error); remove.focus();
+        };
+        goBack = restore;
+        root.replaceChildren(); if (!host.header) root.append(headerSlot); error.hidden = true;
+        header = renderEditorHeader(headerSlot, 'Delete label', (el, name) => host.icon(el, name), null, restore);
+        const warning = node('p', 'tt-label-delete-warning', `Delete “${label.name || labelDescription(label)}” from this board? It will disappear from the label picker and all card badges on this board.`);
+        warning.tabIndex = -1;
+        const actions = node('div', 'tt-confirm-actions');
+        const cancel = button('Cancel', 'tt-button'); cancel.onclick = restore;
+        const confirm = button('Delete label', 'tt-button tt-button--danger');
+        confirm.onclick = () => {
+          warning.focus();
+          void save(async () => {
+            let result: { labels: BoardLabel[] };
+            try { result = await host.deleteLabel(label.id); }
+            catch { throw new Error('Could not delete the label. Check that the board note is writable, then try again.'); }
+            const index = labels.findIndex((l) => l.id === label.id);
+            labels = result.labels;
+            // Keep selected IDs: deleting a definition must not change task assignments on the next checkbox save.
+            picker(labels[Math.min(index, labels.length - 1)]?.id ?? label.id);
+          }, 'Deleting label…').then(() => { if (confirm.isConnected) confirm.focus(); });
+        };
+        actions.append(cancel, confirm);
+        root.append(warning, node('p', 'tt-label-help', 'Task notes and their existing label tags stay unchanged. Filters using those tags or this label’s ID still match them. This cannot be undone with task Undo.'), actions, error);
+        cancel.focus();
+      };
+      form.append(remove);
+    }
     form.onsubmit = (e) => {
       e.preventDefault();
       const next = normalizeLabelColor(hex.value);
@@ -187,5 +228,5 @@ export function renderLabelPicker(root: HTMLElement, initial: BoardLabel[], assi
     root.append(form, error); update(); name.focus();
   }
   picker();
-  return { back: () => { if (!goBack) return false; goBack(); return true; } };
+  return { back: () => { if (busy) return true; if (!goBack) return false; goBack(); return true; } };
 }

@@ -28,6 +28,13 @@ describe('what’s new', () => {
     expect(FEATURES.every((f, i) => i === 0 || compareVersions(FEATURES[i - 1]!.version, f.version) >= 0)).toBe(true);
   });
 
+  it('shows only the three new features when upgrading from 1.4.1 to 1.5.0', () => {
+    expect(unseenFeatures('1.4.1', '1.5.0').map((f) => f.name)).toEqual([
+      'Hide empty weeks', 'Single select quick filters', 'Delete a label',
+    ]);
+    expect(unseenFeatures('1.5.0', '1.5.0')).toEqual([]);
+  });
+
   it('remembers what was seen, starting existing installs at 1.3.0', () => {
     expect(normalizeSettings({ boardsFolder: 'Boards' })).toMatchObject({ whatsNewSeen: '1.3.0', whatsNewHidden: false });
     expect(normalizeSettings({ whatsNewSeen: '1.4.0', whatsNewHidden: true })).toMatchObject({ whatsNewSeen: '1.4.0', whatsNewHidden: true });
@@ -69,8 +76,8 @@ describe('what’s new window', () => {
     const ui = window();
     expect(ui.header.querySelector('.tt-editor-cancel')!.getAttribute('aria-label')).toBe('Close');
     expect([...ui.body.querySelectorAll('li strong')].map((s) => s.textContent)).toEqual(FEATURES.map((f) => f.name));
-    expect([...ui.body.querySelectorAll('li')].map((li) => li.querySelector('button')?.textContent)).toEqual(['Create board…', 'Add suggested color rules…', undefined, undefined]);
-    expect(ui.body.querySelector('.tt-whats-new-description')!.textContent).toMatch(/New in 1\.4\.0\.$/);
+    expect([...ui.body.querySelectorAll('li button')].map((b) => b.textContent)).toEqual(['Create board…', 'Add suggested color rules…']);
+    expect(ui.body.querySelector('.tt-whats-new-description')!.textContent).toMatch(/New in 1\.5\.0\.$/);
     expect(ui.box).toBeNull();
     const notes = ui.body.querySelector<HTMLAnchorElement>('a.tt-whats-new-notes')!;
     expect([notes.textContent, notes.href, notes.target]).toEqual(['See all release notes on GitHub', 'https://github.com/mason-bryant/obsidian-task-trellis/releases', '_blank']);

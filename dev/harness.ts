@@ -10,7 +10,7 @@ import { renderWhatsNew, type WhatsNewOptions } from '../src/ui/renderWhatsNew.t
 import { applyLabelScheme } from '../src/core/labelSchemes.ts';
 import { destinationAdvice } from '../src/core/setup.ts';
 import { prepareEditorModal } from '../src/ui/editorHeader.ts';
-import { saveLabelDefinition, setTaskLabels, taskLabels } from '../src/core/labels.ts';
+import { deleteLabelDefinition, saveLabelDefinition, setTaskLabels, taskLabels } from '../src/core/labels.ts';
 import { renderLabelPicker } from '../src/ui/renderLabelPicker.ts';
 import { activeQuickFilterIds, setActiveQuickFilterIds, setSubtaskCollapse } from '../src/core/collapse.ts';
 import { previewIcon } from './icons.ts';
@@ -105,6 +105,7 @@ let { config, warnings } = parseBoardConfig('House', {
 if (load) ({ config, warnings } = parseBoardConfig('House', { slug: 'house', columns: ['Backlog', 'Doing', 'Waiting', 'Done'], 'done-column': 'Done' }));
 if (undatedColumn !== null) ({ config, warnings } = parseBoardConfig('House', { slug: 'house', columns: ['Backlog', 'Doing', 'Waiting', 'Done'], 'done-column': 'Done', 'undated-column': undatedColumn || 'Backlog', 'undated-scroll': new URLSearchParams(location.search).has('undated-scroll'), ...load ? {} : { 'filter-properties': ['context: house'] } }));
 let collapsed: Record<string, boolean> = {};
+let hideEmptyWeeks = false;
 /** The board's search box text, as the plugin keeps it per open board. */
 let search = '';
 
@@ -232,6 +233,7 @@ const host: RenderHost = {
     render();
   },
   onSearch: (query) => { search = query; render(); },
+  onHideEmptyWeeks: (hide) => { hideEmptyWeeks = hide; render(); },
   onShowCompletedSubtasks: (show) => {
     config = { ...config, hideCompletedSubtasks: !show };
     render();
@@ -239,7 +241,7 @@ const host: RenderHost = {
   onSortByDueDate: () => {
     const before = JSON.stringify(files);
     // Whole cells, as the plugin sorts them, including cards a quick filter hides.
-    const edits = planDueDateSort(buildBoard(tasks(), config, today, (path) => frontmatter[path], noteTags));
+    const edits = planDueDateSort(buildBoard(tasks(), config, today, (path) => frontmatter[path], noteTags, [], '', hideEmptyWeeks));
     if (edits.size === 0) return;
     write(edits);
     offerUndo(before, `${edits.size === 1 ? '1 card' : `${edits.size} cards`} sorted by due date`);
@@ -357,8 +359,10 @@ function pickLabels(selected: string[], saveSelection: (ids: string[]) => Promis
   dialog.append(body); document.body.append(dialog);
   const chrome = prepareEditorModal(dialog);
   dialog.onclose = () => { chrome.destroy(); dialog.remove(); onClose(); };
-  dialog.onclick = (event) => { if (event.target === dialog) dialog.close(); };
-  renderLabelPicker(body, config.labels, selected, {
+  const close = () => { if (!picker.back()) dialog.close(); };
+  dialog.onclick = (event) => { if (event.target === dialog) close(); };
+  dialog.oncancel = (event) => { event.preventDefault(); close(); };
+  const picker = renderLabelPicker(body, config.labels, selected, {
     header: chrome.header, onClose: () => dialog.close(),
     showSearch: new URLSearchParams(location.search).has('label-search'),
     icon: previewIcon,
@@ -371,6 +375,11 @@ function pickLabels(selected: string[], saveSelection: (ids: string[]) => Promis
     saveSelection,
     saveLabel: async (label, intent) => {
       const result = saveLabelDefinition(config.labels, label, intent, config.labelNext);
+      config.labels = result.labels; config.labelNext = result.next;
+      render(); return result;
+    },
+    deleteLabel: async (id) => {
+      const result = deleteLabelDefinition(config.labels, id, config.labelNext);
       config.labels = result.labels; config.labelNext = result.next;
       render(); return result;
     },
@@ -390,7 +399,7 @@ function whatsNew(features: Feature[], update?: WhatsNewOptions['update']): void
   }, previewIcon, close));
 }
 if (new URLSearchParams(location.search).has('whats-new')) {
-  whatsNew(unseenFeatures('1.3.0', FEATURES[0]!.version), {
+  whatsNew(unseenFeatures('1.4.1', FEATURES[0]!.version), {
     version: FEATURES[0]!.version, hidden: false,
     setHidden: async (hidden) => { (window as unknown as { whatsNewHidden: boolean }).whatsNewHidden = hidden; return true; },
   });
@@ -451,7 +460,7 @@ function offerUndo(before: string, label: string): void {
 }
 
 function model() {
-  return buildBoard(tasks(), config, today, (path) => frontmatter[path], noteTags, activeQuickFilterIds(collapsed), search);
+  return buildBoard(tasks(), config, today, (path) => frontmatter[path], noteTags, activeQuickFilterIds(collapsed), search, hideEmptyWeeks);
 }
 
 function render(): void {

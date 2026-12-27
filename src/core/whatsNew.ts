@@ -25,6 +25,18 @@ export const NO_UNDATED_COLUMN = 'This board has no No due date column. Choose o
  */
 export const FEATURES: Feature[] = [
   {
+    version: '1.5.0', name: 'Hide empty weeks',
+    description: 'Select Hide empty weeks beside Arrange to skip ahead to weeks with matching cards. Due now and the rest of this week stay visible. Select it again to bring back the empty weeks.',
+  },
+  {
+    version: '1.5.0', name: 'Single select quick filters',
+    description: 'In Settings → Quick filters, expand a filter and turn on Single select to use it on its own. Selecting any other quick filter clears it.',
+  },
+  {
+    version: '1.5.0', name: 'Delete a label',
+    description: 'Open Labels, select the pencil beside a label, then choose Delete label… and confirm. The label disappears from this board’s cards. Its tags stay in your task notes.',
+  },
+  {
     version: '1.4.0', name: 'Board templates',
     description: 'Create board can start a weekly planner, a project, an Eisenhower matrix, or an example board full of sample tasks to try things out, and shows a preview of each.',
     action: { kind: 'create-board', label: 'Create board…' },

@@ -32,7 +32,7 @@ Icons are Obsidian's line icons, drawn through the host's icon function (`setIco
 | --- | --- | --- |
 | Toolbar button (`.tt-toolbar-button`, `.tt-button`) | Obsidian's button fill, 7px corners, an icon before the text where one helps | Board toolbar actions and labeled buttons in settings |
 | Subtle button (`.tt-button--subtle`) | The same without a background | Secondary actions, such as Add quick filter and Add column |
-| Danger button (`.tt-button--danger`) | Red fill and white text, in Obsidian's error color | Destructive actions only: Delete board… and the warning's Delete board, and Discard changes |
+| Danger button (`.tt-button--danger`) | Red fill and white text, in Obsidian's error color | Destructive actions only: Delete board… and Delete label… and their confirmation buttons, and Discard changes |
 | Icon button (`.tt-icon-button`, `.tt-card-icon`) | No border, 6px corners, a fill on hover | Compact, repeated actions on cards and settings rows |
 | Editor save and close | 44px circles: a green check and an X | Editor headers and the inline composer |
 | Add task (`.tt-add-button`) | Text after a plus, on Obsidian's button fill, faint until its cell is hovered | Adding a task to a cell |
@@ -55,7 +55,7 @@ Icons are Obsidian's line icons, drawn through the host's icon function (`setIco
 
 ### Layout
 
-- **Board toolbar:** the board name, which renames the board when clicked, and the card count and any filter conditions on the left. The search box ends that row, on the right. Then Arrange, the optional column picker, the quick filters, Select (or Done selecting), What's new, and Settings last. The search box looks like a toolbar control, with the search icon inside at the start and a clear button (×) at the end once it has text. At 600px or narrower it takes a row of its own. Settings stays last in visual and keyboard order when controls are hidden or the toolbar wraps.
+- **Board toolbar:** the board name, which renames the board when clicked, and the card count and any filter conditions on the left. The search box ends that row, on the right. Then Arrange, Hide empty weeks when week rows are enabled, the optional column picker, the quick filters, Select (or Done selecting), What's new, and Settings last. The search box looks like a toolbar control, with the search icon inside at the start and a clear button (×) at the end once it has text. At 600px or narrower it takes a row of its own. Settings stays last in visual and keyboard order when controls are hidden or the toolbar wraps.
 - **Columns and rows:** each column has a sticky header with an icon, its title and a count. Each date row has a sticky label with a chevron that collapses it.
 - **Long cells:** a cell shows its first 25 cards. Below them, ▸ *N* more counts the cards not shown and shows the next 25 each time; ▾ Show fewer goes back to the first 25. Done and No due date start from their own limits (5 and 10 by default), and whether they're expanded is saved, but the extra pages aren't: a board never opens with every card drawn, which a phone can't hold. More moves focus to the first card it adds, in the button's place. A card that has focus or was just changed stays shown. Counts, Select all and Select column include every card.
 - **Card:** labels at the top left, in the board's label shape, then the checkbox and text, then a metadata row: the source note, due date, priority and the card's actions. A card with subtasks puts its actions on the subtask row instead, after the count, above the subtask list.

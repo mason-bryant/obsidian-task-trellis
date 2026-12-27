@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultLabels, saveLabelDefinition, type BoardLabel } from '../src/core/labels.ts';
+import { defaultLabels, deleteLabelDefinition, saveLabelDefinition, type BoardLabel } from '../src/core/labels.ts';
 import { renderLabelPicker, type LabelPickerHost } from '../src/ui/renderLabelPicker.ts';
 
 let root: HTMLElement;
@@ -20,6 +20,11 @@ beforeEach(() => {
     saveSelection: vi.fn(async () => undefined),
     saveLabel: vi.fn(async (label, intent) => {
       const result = saveLabelDefinition(labels, label, intent);
+      labels = result.labels;
+      return result;
+    }),
+    deleteLabel: vi.fn(async (id) => {
+      const result = deleteLabelDefinition(labels, id);
       labels = result.labels;
       return result;
     }),
@@ -214,4 +219,83 @@ it('retains an edit draft when its label was deleted since the picker opened', a
   expect(root.querySelector<HTMLInputElement>('input')!.value).toBe('Keep this draft');
   expect(root.querySelector('[role="alert"]')!.textContent).toContain('removed');
   expect(labels.some(l => l.id === 'green')).toBe(false);
+});
+
+describe('deleting a board label', () => {
+  const remove = () => root.querySelector<HTMLButtonElement>('.tt-label-delete')!.click();
+  const confirm = () => [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent === 'Delete label')!;
+  const cancel = () => [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent === 'Cancel')!;
+
+  it('asks first, focuses Cancel, and preserves the editor draft on Cancel, X and Escape', () => {
+    const view = renderLabelPicker(root, labels, [], host);
+    edit();
+    const [name, hex] = [...root.querySelectorAll<HTMLInputElement>('input[type="text"]')];
+    input(name!, 'Unsaved name'); input(hex!, '#123456');
+    for (const dismiss of [() => cancel().click(), () => root.querySelector<HTMLButtonElement>('.tt-editor-cancel')!.click(), () => view.back()]) {
+      remove();
+      expect(document.activeElement).toBe(cancel());
+      expect(root.textContent).toContain('Delete “Green” from this board?');
+      expect(root.textContent).toContain('Task notes and their existing label tags stay unchanged.');
+      expect(root.textContent).toContain('cannot be undone with task Undo');
+      dismiss();
+      expect(document.activeElement).toBe(root.querySelector('.tt-label-delete'));
+      expect(name!.value).toBe('Unsaved name'); expect(hex!.value).toBe('#123456');
+    }
+    expect(host.deleteLabel).not.toHaveBeenCalled();
+    submit();
+    expect(host.saveLabel).toHaveBeenCalledWith({ id: 'green', name: 'Unsaved name', color: '#123456' }, 'update');
+  });
+
+  it('deletes the definition and focuses the next label without altering assignments', async () => {
+    renderLabelPicker(root, labels, ['green', 'red'], host);
+    edit(); remove(); confirm().click(); await flush();
+    expect(host.deleteLabel).toHaveBeenCalledWith('green');
+    expect(check('green')).toBeNull();
+    expect(document.activeElement).toBe(check('yellow'));
+    expect(check('red').checked).toBe(true);
+    expect(host.saveSelection).not.toHaveBeenCalled();
+    check('blue').click(); await flush();
+    expect(host.saveSelection).toHaveBeenCalledWith(['green', 'red', 'blue']);
+  });
+
+  it('has no delete action while creating a label and focuses Add label after deleting the last', async () => {
+    root.querySelector<HTMLButtonElement>('.tt-label-create')!.click();
+    expect(root.querySelector('.tt-label-delete')).toBeNull();
+    labels = [labels[0]!];
+    renderLabelPicker(root, labels, [], host);
+    edit(); remove(); confirm().click(); await flush();
+    expect(root.querySelectorAll('.tt-label-row')).toHaveLength(0);
+    expect(document.activeElement).toBe(root.querySelector('.tt-label-create'));
+  });
+
+  it('returns focus to search when deleting its only match', async () => {
+    renderLabelPicker(root, labels, [], { ...host, showSearch: true });
+    input(root.querySelector<HTMLInputElement>('.tt-label-search')!, 'green');
+    edit(); remove(); confirm().click(); await flush();
+    expect(document.activeElement).toBe(root.querySelector('.tt-label-search'));
+    expect(root.querySelector<HTMLInputElement>('.tt-label-search')!.value).toBe('green');
+  });
+
+  it('blocks closing and duplicate writes while deleting, then keeps the warning and allows retry on failure', async () => {
+    const header = document.createElement('div'); document.body.prepend(header);
+    const view = renderLabelPicker(root, labels, [], { ...host, header });
+    let reject!: (reason: Error) => void;
+    vi.mocked(host.deleteLabel).mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+    edit(); remove(); confirm().click(); confirm().click();
+    expect(host.deleteLabel).toHaveBeenCalledTimes(1);
+    expect(root.getAttribute('aria-busy')).toBe('true');
+    expect(document.activeElement).toBe(root.querySelector('.tt-label-delete-warning'));
+    expect(confirm().disabled).toBe(true); expect(cancel().disabled).toBe(true);
+    expect(header.querySelector<HTMLButtonElement>('.tt-editor-cancel')!.disabled).toBe(true);
+    expect(view.back()).toBe(true);
+    expect(root.textContent).toContain('Delete “Green”');
+    reject(new Error('Read only')); await flush();
+    expect(root.querySelector('[role="alert"]')!.textContent).toContain('Could not delete the label');
+    expect(document.activeElement).toBe(confirm());
+    expect(labels).toHaveLength(6);
+    confirm().click(); await flush();
+    expect(labels).toHaveLength(5);
+    expect(check('green')).toBeNull();
+    expect(host.deleteLabel).toHaveBeenCalledTimes(2);
+  });
 });

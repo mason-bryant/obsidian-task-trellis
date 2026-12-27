@@ -10,6 +10,7 @@ An editor that saves explicitly has a header with a green check on the left, the
 | --- | --- | --- |
 | Board settings | The check saves the draft and closes the dialog. Save, at the end of the form, does the same; see Exceptions. | Cancel, Escape and closing close it at once when nothing changed. With unsaved changes they ask first: Keep editing, which has focus, goes back to the draft; a red Discard changes closes without saving. |
 | Label definition (pencil), color scheme, bulk editor | The check (Save label, Apply color scheme, Apply to ‹n› tasks) commits the draft. | Cancel discards it. |
+| Delete label warning (in the pencil editor) | Delete label removes the board definition, then returns to the picker with focus on a remaining label, or Search labels / Add label if none is visible. It does not edit task notes. | Cancel, X and Escape return to the editor’s Delete label… button with its unsaved name and color intact. While deleting, it cannot be dismissed. A failure keeps the warning open for retry. |
 | Quick-filter order | Reordering changes the settings draft; saving the settings commits it. | Cancelling the settings discards it. |
 | Label checkboxes | Each checkbox saves as soon as it changes. A failed write restores the checkbox. | Closing the picker keeps what was saved. |
 | Show completed subtasks (Arrange) | Choosing it saves to the board note at once, as Hide completed subtasks. A failed write leaves the board as it was and says so. Choosing it again changes it back, so it has no Undo. | Closing the menu changes nothing. |

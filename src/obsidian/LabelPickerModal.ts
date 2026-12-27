@@ -2,7 +2,7 @@ import { prepareEditorModal } from '../ui/editorHeader.ts';
 import { Modal, setIcon, type App, type TFile } from 'obsidian';
 import { FM, type BoardConfig } from '../core/boardConfig.ts';
 import { applyLabelScheme, parsePreviousScheme, type LabelSchemeState } from '../core/labelSchemes.ts';
-import { parseLabels, saveLabelDefinition, type BoardLabel } from '../core/labels.ts';
+import { deleteLabelDefinition, parseLabels, saveLabelDefinition, type BoardLabel } from '../core/labels.ts';
 import { renderLabelPicker, type LabelPickerHost } from '../ui/renderLabelPicker.ts';
 
 export class LabelPickerModal extends Modal {
@@ -34,7 +34,7 @@ export class LabelPickerModal extends Modal {
  * The picker's palette edits for the board in `file`: a color scheme, or one label's definition,
  * each read and written in the board note's front matter. `saved` runs after each write.
  */
-export function boardPalette(app: App, file: TFile, saved: () => void): Pick<LabelPickerHost, 'saveScheme' | 'saveLabel'> {
+export function boardPalette(app: App, file: TFile, saved: () => void): Pick<LabelPickerHost, 'saveScheme' | 'saveLabel' | 'deleteLabel'> {
   return {
     saveScheme: async (id) => {
       let updated!: LabelSchemeState;
@@ -58,6 +58,19 @@ export function boardPalette(app: App, file: TFile, saved: () => void): Pick<Lab
         result = saveLabelDefinition(palette, label, intent, counter);
         fm[FM.labels] = result.labels;
         if (intent === 'create') fm[FM.labelNext] = result.next;
+      });
+      saved();
+      return result;
+    },
+    deleteLabel: async (id) => {
+      let result!: ReturnType<typeof deleteLabelDefinition>;
+      await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+        const palette = parseLabels(fm[FM.labels], []);
+        const stored = fm[FM.labelNext];
+        const counter = typeof stored === 'number' && Number.isSafeInteger(stored) && stored > 0 ? stored : 1;
+        result = deleteLabelDefinition(palette, id, counter);
+        fm[FM.labels] = result.labels;
+        fm[FM.labelNext] = result.next;
       });
       saved();
       return result;

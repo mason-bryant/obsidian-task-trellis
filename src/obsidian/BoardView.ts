@@ -258,7 +258,7 @@ export class BoardView extends FileView {
     this.model = buildBoard(tasks, this.board.config, this.today,
       (path) => this.app.metadataCache.getCache(path)?.frontmatter,
       (path) => noteTags(this.app.metadataCache.getCache(path)),
-      this.plugin.activeQuickFilters(this.board.config.slug), this.search);
+      this.plugin.activeQuickFilters(this.board.config.slug), this.search, this.plugin.hidesEmptyWeeks(this.board.config.slug));
 
     const info: string[] = [];
     if (!this.plugin.writer.tasksApi()) {
@@ -360,7 +360,7 @@ export class BoardView extends FileView {
       isCollapsed: (rowId) => this.plugin.isRowCollapsed(this.board?.config.slug ?? '', rowId),
       onToggleRow: (rowId) => {
         if (!this.board || !this.model) return;
-        void this.plugin.toggleRow(this.board.config.slug, rowId, this.model.rows.map((r) => r.id));
+        void this.plugin.toggleRow(this.board.config.slug, rowId);
         this.render();
       },
       onSetSubtasksCollapsed: (keys, collapsed) => {
@@ -370,6 +370,11 @@ export class BoardView extends FileView {
       },
       onShowCompletedSubtasks: (show) => void this.setShowCompletedSubtasks(show),
       onSortByDueDate: () => void this.sortByDueDate(),
+      onHideEmptyWeeks: (hide) => {
+        if (!this.board) return;
+        void this.plugin.setHideEmptyWeeks(this.board.config.slug, hide);
+        this.render();
+      },
       onBulkAction: (tasks, kind) => new Promise((resolve) => {
         if (!this.board) { resolve(null); return; }
         const slug = this.board.config.slug;
@@ -553,7 +558,7 @@ export class BoardView extends FileView {
       // Whole cells, including cards a quick filter hides, so every card ends up in order.
       const model = buildBoard(this.plugin.index.all().map((t) => this.withPending(t)), this.board.config, this.today,
         (path) => this.app.metadataCache.getCache(path)?.frontmatter,
-        (path) => noteTags(this.app.metadataCache.getCache(path)));
+        (path) => noteTags(this.app.metadataCache.getCache(path)), [], '', this.model?.hideEmptyWeeks);
       const edits = planDueDateSort(model);
       if (edits.size === 0) {
         notice(this.app, 'Task Trellis: this board is already in due-date order, so nothing moved.', { region: this.contentEl });

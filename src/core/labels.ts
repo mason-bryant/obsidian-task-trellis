@@ -94,6 +94,11 @@ export function saveLabelDefinition(labels: BoardLabel[], label: BoardLabel, int
   return { labels: [...labels, { ...label, id }], savedId: id, next: Number(id) + 1 };
 }
 
+/** Delete from the latest palette, keeping the counter above every ID used before removal. */
+export function deleteLabelDefinition(labels: BoardLabel[], id: string, next = 1): { labels: BoardLabel[]; next: number } {
+  return { labels: labels.filter((label) => label.id !== id), next: Number(newLabelId(labels, next)) };
+}
+
 /** Only replaces this board's labels; other boards, fields, placement tags and block ids survive. */
 export function setTaskLabels(line: string, slug: string, ids: string[]): string {
   if (!/^[\p{L}\p{N}_-]+$/u.test(slug) || ids.some((id) => !/^[a-z0-9_-]+$/.test(id))) {

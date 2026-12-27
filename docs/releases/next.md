@@ -2,6 +2,4 @@
 
 # Next release
 
-What has changed since the last release (1.4.1), so the maintainer knows what to validate before tagging. Every pull request that changes something users see adds a line here. A version bump starts its release notes from this list, then empties it.
-
-Nothing yet.
+What has changed since the last release (1.5.0), so the maintainer knows what to validate before tagging. Every pull request that changes something users see adds a line here. A version bump starts its release notes from this list, then empties it.

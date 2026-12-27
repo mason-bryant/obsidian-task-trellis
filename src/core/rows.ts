@@ -22,12 +22,26 @@ export function dueNowEnd(config: BoardConfig, today: ISODate): ISODate {
     : addDays(today, config.dueNow);
 }
 
-/**
- * Rows for `today`: No due date, Due now (overdue through the window's end), one row per week up
- * to the horizon, then Later. The first week row starts the day after Due now ends, so with a
- * window in days it can be partial.
- */
-export function computeRows(config: BoardConfig, today: ISODate): RowDef[] {
+type DatedCard = { dueDate?: ISODate };
+
+/** With empty weeks hidden, jump directly to weeks with cards, even across years. */
+function weekStarts(config: BoardConfig, today: ISODate, firstDay: ISODate, cards?: readonly DatedCard[]): ISODate[] {
+  const { weekStart, weekHorizon } = config;
+  if (!weekHorizon) return [];
+  const first = startOfWeek(firstDay, weekStart);
+  if (!cards) return Array.from({ length: weekHorizon }, (_, i) => addDays(first, i * 7));
+
+  const dates = new Set<ISODate>();
+  for (const { dueDate } of cards) if (dueDate && dueDate >= firstDay) dates.add(dueDate);
+  const weeks = new Set(Array.from(dates, (date) => startOfWeek(date, weekStart)));
+  const starts = [...weeks].sort().slice(0, weekHorizon);
+  // Keep the remaining days of this week without spending a populated week on an empty row.
+  if (first === startOfWeek(today, weekStart) && !weeks.has(first)) starts.unshift(first);
+  return starts;
+}
+
+/** Pass the cards after filtering to count populated weeks instead of consecutive weeks. */
+export function computeRows(config: BoardConfig, today: ISODate, cards?: readonly DatedCard[]): RowDef[] {
   const nowEnd = dueNowEnd(config, today);
   const firstDay = addDays(nowEnd, 1);
   const rows: RowDef[] = [
@@ -42,39 +56,38 @@ export function computeRows(config: BoardConfig, today: ISODate): RowDef[] {
     },
   ];
 
-  const firstWeek = startOfWeek(firstDay, config.weekStart);
-  for (let i = 0; i < config.weekHorizon; i++) {
-    const start = addDays(firstWeek, i * 7);
+  const label = (date: ISODate) => shortLabel(date, cards ? today : undefined);
+  let laterFrom = firstDay;
+  for (const start of weekStarts(config, today, firstDay, cards)) {
     const from = maxDate(start, firstDay);
     const to = addDays(start, 6);
     rows.push({
       id: `week-${start}`,
       kind: 'week',
       // A week cut down to its last day is named by that day, not as a range from it to itself.
-      label: from === start ? `Week of ${shortLabel(start)}` : from === to ? dayLabel(from) : `${shortLabel(from)} – ${shortLabel(to)}`,
+      label: from === start ? `Week of ${label(start)}` : from === to ? dayLabel(from) : `${label(from)} – ${label(to)}`,
       detail: from === start ? '' : 'Partial week',
       from,
       to,
       dropDate: from,
     });
+    laterFrom = addDays(to, 1);
   }
 
-  const laterFrom = config.weekHorizon > 0 ? addDays(firstWeek, config.weekHorizon * 7) : firstDay;
   rows.push({
     id: 'later',
     kind: 'later',
     label: 'Later',
-    detail: `from ${shortLabel(laterFrom)}`,
+    detail: `from ${label(laterFrom)}`,
     from: laterFrom,
     dropDate: laterFrom,
   });
   return rows;
 }
 
-export function rowForDue(rows: RowDef[], due: ISODate | undefined): RowDef {
-  const row = due
+/** A new task or a subtask can have a date in a week currently hidden between rows. */
+export function rowForDue(rows: RowDef[], due: ISODate | undefined): RowDef | undefined {
+  return due
     ? rows.find((r) => r.kind !== 'none' && (!r.from || due >= r.from) && (!r.to || due <= r.to))
     : rows.find((r) => r.kind === 'none');
-  // computeRows covers every date, so this only guards against hand-built row lists.
-  return row ?? rows[rows.length - 1]!;
 }
