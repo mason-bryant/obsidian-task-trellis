@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyEdit, buildBoard, columnOf, moveChoices, planDrop, quickMoveTarget, taskId, type BoardTask, type MoveChoice } from '../src/core/board.ts';
+import { applyEdit, buildBoard, columnOf, moveChoices, planDrop, planPromotion, quickMoveTarget, taskId, type BoardTask, type MoveChoice } from '../src/core/board.ts';
+import { planNewTaskAtTop } from '../src/core/newTask.ts';
 import { destinationFor, newBoardFrontmatter, parseBoardConfig, type BoardConfig } from '../src/core/boardConfig.ts';
 import { dayLabel, startOfWeek } from '../src/core/dates.ts';
 import { computeRows, rowForDue } from '../src/core/rows.ts';
@@ -151,17 +152,17 @@ describe('computeRows', () => {
   });
 
   it('buckets due dates, overdue included in now', () => {
-    expect(rowForDue(rows, undefined).id).toBe('none');
-    expect(rowForDue(rows, '2025-01-01').id).toBe('now');
-    expect(rowForDue(rows, '2026-10-28').id).toBe('now');
-    expect(rowForDue(rows, '2026-10-29').id).toBe('week-2026-10-26');
-    expect(rowForDue(rows, '2026-11-08').id).toBe('week-2026-11-02');
-    expect(rowForDue(rows, '2026-11-09').id).toBe('later');
-    expect(rowForDue(rows, '2027-06-01').id).toBe('later');
+    expect(rowForDue(rows, undefined)?.id).toBe('none');
+    expect(rowForDue(rows, '2025-01-01')?.id).toBe('now');
+    expect(rowForDue(rows, '2026-10-28')?.id).toBe('now');
+    expect(rowForDue(rows, '2026-10-29')?.id).toBe('week-2026-10-26');
+    expect(rowForDue(rows, '2026-11-08')?.id).toBe('week-2026-11-02');
+    expect(rowForDue(rows, '2026-11-09')?.id).toBe('later');
+    expect(rowForDue(rows, '2027-06-01')?.id).toBe('later');
   });
 
   it('every drop date lands back in its own row', () => {
-    for (const row of rows) expect(rowForDue(rows, row.dropDate ?? undefined).id).toBe(row.id);
+    for (const row of rows) expect(rowForDue(rows, row.dropDate ?? undefined)?.id).toBe(row.id);
   });
 
   it('starts later right after the window when there are no week rows', () => {
@@ -174,6 +175,75 @@ describe('computeRows', () => {
     expect(startOfWeek('2026-10-21', 0)).toBe('2026-10-18');
     const r = computeRows(config({ 'week-start': 'sunday', 'due-now': 4 }), TODAY);
     expect(r[2]).toMatchObject({ id: 'week-2026-10-25', from: '2026-10-26', to: '2026-10-31' });
+  });
+});
+
+describe('Hide empty weeks', () => {
+  const cards = [
+    task('- [ ] Undated', 'a.md', 0),
+    task('- [ ] Now 📅 2026-10-28', 'a.md', 1),
+    task('- [ ] Very distant 📅 2035-01-02 #tt/house/backlog/1', 'a.md', 2),
+    task('- [ ] Book trip ⏫ 📅 2027-02-02 #tt/house/doing', 'a.md', 3),
+    task('- [ ] Pack 📅 2027-02-07', 'a.md', 4),
+    task('- [ ] Return 📅 2027-03-01', 'a.md', 5),
+    { ...task('  - [ ] Buy tickets 📅 2026-11-04', 'a.md', 6), parentId: 'a.md:3' },
+    task('- [x] Old 📅 2026-12-01 ✅ 2026-10-01', 'a.md', 7),
+  ];
+  const board = (ids: string[] = [], search = '') =>
+    buildBoard(cards, config({ columns: ['Backlog', 'Doing', 'Done'] }), TODAY, () => undefined, () => [], ids, search, true);
+
+  it('counts populated weeks in date order across columns, skipping gaps and grouping remaining dates in Later', () => {
+    const m = board();
+    expect(m.rows.map((r) => r.id)).toEqual(['none', 'now', 'week-2027-02-01', 'week-2027-03-01', 'later']);
+    expect(m.rows[2]!.label).toContain('2027');
+    expect(m.rows[4]).toMatchObject({ from: '2027-03-08', dropDate: '2027-03-08' });
+    expect(m.rowOf).toEqual({
+      'a.md:0': 'none', 'a.md:1': 'now', 'a.md:2': 'later',
+      'a.md:3': 'week-2027-02-01', 'a.md:4': 'week-2027-02-01', 'a.md:5': 'week-2027-03-01',
+    });
+    expect(m.cells['week-2027-02-01']!.doing).toEqual([cards[3]]);
+    expect(m.total).toBe(6);
+    for (const row of m.rows) expect(rowForDue(m.rows, row.dropDate ?? undefined)?.id).toBe(row.id);
+  });
+
+  it('uses matching cards, including parents found by subtask, and brings later matches into view', () => {
+    expect(board(['high-priority']).rows.map((r) => r.id)).toEqual(['none', 'now', 'week-2027-02-01', 'later']);
+    expect(board([], 'tickets').rowOf).toEqual({ 'a.md:3': 'week-2027-02-01' });
+    expect(board([], 'distant').rowOf).toEqual({ 'a.md:2': 'week-2035-01-01' });
+    const empty = board(['high-priority'], 'distant');
+    expect(empty.rows.map((r) => r.id)).toEqual(['none', 'now', 'later']);
+    expect(empty.rows[2]!.dropDate).toBe('2026-10-29');
+  });
+
+  it('keeps the empty remainder of this week without using the only populated slot', () => {
+    const c = config({ 'week-horizon': 1, 'due-now': 0, 'week-start': 'sunday' });
+    const rows = computeRows(c, TODAY, cards);
+    expect(rows.map((r) => r.id)).toEqual(['none', 'now', 'week-2026-10-18', 'week-2026-10-25', 'later']);
+    expect(rows[2]).toMatchObject({ from: '2026-10-22', to: '2026-10-24', dropDate: '2026-10-22' });
+    expect(computeRows(c, TODAY, [{ dueDate: '2026-10-22' }])).toHaveLength(4);
+    expect(computeRows({ ...c, weekHorizon: 0 }, TODAY, cards)).toEqual(computeRows({ ...c, weekHorizon: 0 }, TODAY));
+    expect(computeRows({ ...c, dueNow: 1, dueNowUnit: 'weeks' }, TODAY, []).map((r) => r.id)).toEqual(['none', 'now', 'later']);
+  });
+
+  it('offers the visible destinations and uses their real drop dates', () => {
+    const m = board();
+    const target = quickMoveTarget(m, cards[1]!)!;
+    expect(target.rowId).toBe('week-2027-02-01');
+    expect(planDrop(m, cards[1]!.id, target).get(cards[1]!.id)?.due).toBe('2027-02-01');
+    const choices = moveChoices(m, cards[1]!)!.rows;
+    expect(choices.map((r) => r.target.rowId)).toEqual(m.rows.map((r) => r.id));
+    expect(choices[2]!.detail).toContain('2027');
+    expect(planPromotion(m, 'a.md:6', { rowId: 'later', columnId: 'backlog', index: 0 })?.edits.get('a.md:6')?.due).toBe('2027-03-08');
+  });
+
+  it('adding a task in a gap opens its week without renumbering Later', () => {
+    const m = board();
+    const added = planNewTaskAtTop('- [ ] Early 📅 2026-10-30', m);
+    expect(added.edits.size).toBe(0);
+    const next = buildBoard([...cards, task(added.line, 'new.md')], m.config, TODAY, () => undefined, () => [], [], '', true);
+    expect(next.rowOf['new.md:0']).toBe('week-2026-10-26');
+    expect(next.rows[2]!.dropDate).toBe('2026-10-29');
+    expect(next.rowOf['a.md:5']).toBe('later');
   });
 });
 

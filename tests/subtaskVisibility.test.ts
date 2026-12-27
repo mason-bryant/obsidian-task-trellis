@@ -165,6 +165,28 @@ describe('subtask visibility controls', () => {
     expect(toggle(parent).textContent).toBe('1/2');
   });
 
+  it('toggles empty weeks beside Arrange, restoring focus and the original rows', () => {
+    const update = (hide: boolean) => renderBoard(root, buildBoard(tasks, config, today, () => undefined, () => [], [], '', hide),
+      host, { warnings: [], info: [] });
+    host.onHideEmptyWeeks = update;
+    update(false);
+    const weeks = () => button('Hide empty weeks');
+    const rows = () => [...root.querySelectorAll<HTMLElement>('.tt-row-bar')].map((el) => el.dataset.row);
+    const original = rows();
+    expect(button('Arrange').nextElementSibling).toBe(weeks());
+    expect(weeks().getAttribute('aria-pressed')).toBe('false');
+    click(weeks());
+    expect(document.activeElement).toBe(weeks());
+    expect(weeks().getAttribute('aria-pressed')).toBe('true');
+    expect(rows()).toEqual(['none', 'now', 'week-2026-12-28', 'later']);
+    click(weeks());
+    expect(rows()).toEqual(original);
+    expect(host.onToggleRow).not.toHaveBeenCalled();
+    config.weekHorizon = 0;
+    update(false);
+    expect(weeks()).toBeUndefined();
+  });
+
   it('offers an Arrange icon without Compact and supports keyboard opening and cancellation', () => {
     const menu = button('Arrange');
     expect(button('Compact')).toBeUndefined();

@@ -105,6 +105,7 @@ let { config, warnings } = parseBoardConfig('House', {
 if (load) ({ config, warnings } = parseBoardConfig('House', { slug: 'house', columns: ['Backlog', 'Doing', 'Waiting', 'Done'], 'done-column': 'Done' }));
 if (undatedColumn !== null) ({ config, warnings } = parseBoardConfig('House', { slug: 'house', columns: ['Backlog', 'Doing', 'Waiting', 'Done'], 'done-column': 'Done', 'undated-column': undatedColumn || 'Backlog', 'undated-scroll': new URLSearchParams(location.search).has('undated-scroll'), ...load ? {} : { 'filter-properties': ['context: house'] } }));
 let collapsed: Record<string, boolean> = {};
+let hideEmptyWeeks = false;
 /** The board's search box text, as the plugin keeps it per open board. */
 let search = '';
 
@@ -232,6 +233,7 @@ const host: RenderHost = {
     render();
   },
   onSearch: (query) => { search = query; render(); },
+  onHideEmptyWeeks: (hide) => { hideEmptyWeeks = hide; render(); },
   onShowCompletedSubtasks: (show) => {
     config = { ...config, hideCompletedSubtasks: !show };
     render();
@@ -239,7 +241,7 @@ const host: RenderHost = {
   onSortByDueDate: () => {
     const before = JSON.stringify(files);
     // Whole cells, as the plugin sorts them, including cards a quick filter hides.
-    const edits = planDueDateSort(buildBoard(tasks(), config, today, (path) => frontmatter[path], noteTags));
+    const edits = planDueDateSort(buildBoard(tasks(), config, today, (path) => frontmatter[path], noteTags, [], '', hideEmptyWeeks));
     if (edits.size === 0) return;
     write(edits);
     offerUndo(before, `${edits.size === 1 ? '1 card' : `${edits.size} cards`} sorted by due date`);
@@ -458,7 +460,7 @@ function offerUndo(before: string, label: string): void {
 }
 
 function model() {
-  return buildBoard(tasks(), config, today, (path) => frontmatter[path], noteTags, activeQuickFilterIds(collapsed), search);
+  return buildBoard(tasks(), config, today, (path) => frontmatter[path], noteTags, activeQuickFilterIds(collapsed), search, hideEmptyWeeks);
 }
 
 function render(): void {

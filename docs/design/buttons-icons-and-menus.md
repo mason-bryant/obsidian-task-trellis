@@ -20,6 +20,7 @@ Use a labeled button for an unfamiliar or consequential action. Compact, repeate
 | Reorder | A grip on the right edge, separate from edit and remove, in every reorderable list: board columns and quick filters in settings, and cards on touch screens |
 | More card actions | ⋯ opens Move to…, whose choices say what else the move changes, such as the due date it sets |
 | Arrange the board | One Arrange button on the toolbar opens a menu: Collapse all subtasks, Expand all subtasks and Show completed subtasks when the board has subtasks, then, after a separator, Sort by due date. Show completed subtasks has a checkmark while they show. It's the opposite of Hide completed subtasks under Appearance, and changes the same setting, so the two always agree. |
+| Hide empty weeks | A pressed toggle beside Arrange shows a calendar when off and a checkmark when on. Its name stays the same. The choice is saved per board and is available when the board has week rows enabled. |
 
 A card's actions sit at the right of its action row, in this order: Labels, Add subtask, the scheduling arrow, and ⋯ last. They stay together at the right when the metadata wraps. The subtask count and the add-subtask button share a row; the count's chevron is named for what it does, Hide subtasks of ‹task› or Show subtasks of ‹task›.
 

@@ -39,6 +39,7 @@ export type RenderHost = {
   onShowCompletedSubtasks?(show: boolean): void;
   /** Puts every dated cell in due-date order with the fewest moves; see planDueDateSort. */
   onSortByDueDate?(): void;
+  onHideEmptyWeeks?(hide: boolean): void;
   onDrop(taskId: string, target: DropTarget): void;
   onReorderSubtask?(move: SubtaskReorder): void;
   onToggle(task: BoardTask): void;
@@ -398,6 +399,15 @@ function drawBoard(root: HTMLElement, model: BoardModel, host: RenderHost, notes
       if (event.key === 'ArrowDown') { event.preventDefault(); open(); }
     };
     tools.append(action);
+  }
+  if (host.onHideEmptyWeeks && config.weekHorizon > 0) {
+    const weeks = el('button', 'tt-toolbar-button tt-hide-empty-weeks');
+    weeks.type = 'button';
+    weeks.dataset.boardFocus = 'hide-empty-weeks';
+    weeks.setAttribute('aria-pressed', String(model.hideEmptyWeeks));
+    weeks.append(hostIcon(host, model.hideEmptyWeeks ? 'check' : 'calendar-days'), el('span', '', 'Hide empty weeks'));
+    weeks.onclick = () => host.onHideEmptyWeeks?.(!model.hideEmptyWeeks);
+    tools.append(weeks);
   }
   if (config.showColumnSelector) tools.append(picker);
   if (host.onSetQuickFilters) {
@@ -1444,7 +1454,8 @@ function moveButton(task: BoardTask, model: BoardModel, host: RenderHost): HTMLE
   const b = el('button', 'clickable-icon tt-card-icon tt-card-move');
   b.type = 'button';
   const destination = model.rows[rowIndex(target.rowId)]!;
-  const label = `${destination.kind === 'now' ? `Move ${task.text} into Due now` : `Defer ${task.text}`}${destination.dropDate ? ` · due ${shortLabel(destination.dropDate)}` : ''}`;
+  const due = destination.dropDate ? shortLabel(destination.dropDate, model.hideEmptyWeeks ? model.today : undefined) : '';
+  const label = `${destination.kind === 'now' ? `Move ${task.text} into Due now` : `Defer ${task.text}`}${due ? ` · due ${due}` : ''}`;
   b.setAttribute('aria-label', label);
   b.dataset.boardFocus = `move:${task.id}`;
   // Out of the No due date column it's a sideways move.

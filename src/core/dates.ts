@@ -46,9 +46,10 @@ export function dayLabel(date: ISODate): string {
   });
 }
 
-/** Short label such as "Oct 26". */
-export function shortLabel(date: ISODate): string {
+/** Short label such as "Oct 26". Supply today to disambiguate dates outside this year. */
+export function shortLabel(date: ISODate, today?: ISODate): string {
   return new Date(toDayNumber(date) * DAY_MS).toLocaleDateString(undefined, {
+    year: today && date.slice(0, 4) !== today.slice(0, 4) ? 'numeric' : undefined,
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',

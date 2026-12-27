@@ -60,7 +60,7 @@ export function planNewTaskAtTop(line: string, model: BoardModel): { line: strin
   // Completed tasks retain the Done column's completion-date ordering.
   if (column === config.doneColumn) return { line, edits };
   const row = rowForDue(model.rows, parsed.dueDate);
-  const cards = model.cells[row.id]?.[column] ?? [];
+  const cards = row ? model.cells[row.id]?.[column] ?? [] : [];
   const added: BoardTask = { ...parsed, raw: line, id: '', path: '', line: -1 };
   const plan = planReorder(cards, added, 0, (task) => task.placements[config.slug]?.sort);
   for (const [task, sort] of plan) {
