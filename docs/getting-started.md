@@ -47,7 +47,7 @@ The example board writes its sample tasks to a note of their own, **Task Trellis
 
 ## See what’s new
 
-**What’s new**, just before **Settings** on a board’s toolbar, describes recent features, with a button or checkbox to try them:
+**What’s new**, just before **Settings** on a board’s toolbar, shows how to [hide empty weeks](boards.md#hide-empty-weeks), [use a quick filter on its own](filters.md#quick-filters) and [delete a label](labels.md). You can also try some features directly from the window.
 
 - **Create board…** opens the new board dialog, with its templates.
 - **Add suggested color rules…** opens this board’s settings at **Card color rules**, in the **Appearance** tab, with three rules added: **Overdue** in red stripes, **Due today** in orange and **High priority** in purple dots. Nothing is saved until you save the settings; change or remove the rules first if you like, or discard them.

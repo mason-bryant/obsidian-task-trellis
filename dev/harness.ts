@@ -399,7 +399,7 @@ function whatsNew(features: Feature[], update?: WhatsNewOptions['update']): void
   }, previewIcon, close));
 }
 if (new URLSearchParams(location.search).has('whats-new')) {
-  whatsNew(unseenFeatures('1.3.0', FEATURES[0]!.version), {
+  whatsNew(unseenFeatures('1.4.1', FEATURES[0]!.version), {
     version: FEATURES[0]!.version, hidden: false,
     setHidden: async (hidden) => { (window as unknown as { whatsNewHidden: boolean }).whatsNewHidden = hidden; return true; },
   });
